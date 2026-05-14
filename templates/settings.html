@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="mb-8">
+    <h1 class="text-2xl font-bold text-gray-800">Settings</h1>
+    <p class="text-sm text-gray-500 mt-1">Manage your account and preferences.</p>
+</div>
+
+<div class="space-y-6">
+
+    <!-- ── Organisation Details ───────────────────────── -->
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-start justify-between mb-5">
+            <div>
+                <h2 class="text-base font-semibold text-gray-800 mb-1">Organisation Details</h2>
+                <p class="text-xs text-gray-400">Set at registration. Contact support to make changes.</p>
+            </div>
+            <span class="flex items-center gap-1 text-xs text-gray-400 bg-gray-100
+                         px-2.5 py-1 rounded-full shrink-0 ml-4">
+                <i data-lucide="lock" class="w-3 h-3"></i> Read-only
+            </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {% set org_fields = [
+                { "label": "Organisation Name", "value": session.get('company_name', '—') },
+                { "label": "Admin Email",        "value": session.get('user', '—') },
+                { "label": "Website URL",        "value": session.get('company_website', '—') }
+            ] %}
+            {% for f in org_fields %}
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-1">{{ f.label }}</label>
+                <div class="flex items-center gap-2 w-full border border-gray-200 bg-gray-50
+                            rounded-lg px-3 py-2 text-sm text-gray-600">
+                    <i data-lucide="lock" class="w-3.5 h-3.5 text-gray-300 shrink-0"></i>
+                    <span class="truncate">{{ f.value }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- ── Team Access (admin only) ───────────────────────────────── -->
+    {% if session.get('role') == 'admin' %}
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-start justify-between mb-1">
+            <h2 class="text-base font-semibold text-gray-800">Team Access</h2>
+            <span class="flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50
+                         border border-indigo-100 px-2.5 py-1 rounded-full shrink-0 ml-4">
+                <i data-lucide="shield-check" class="w-3 h-3"></i> Admin only
+            </span>
+        </div>
+        <p class="text-xs text-gray-400 mb-5">
+            Invite colleagues to access the portal. Invited users receive an email with a
+            temporary password and must change it after first login.
+        </p>
+
+        <!-- Invite form -->
+        <div class="flex flex-wrap gap-3 mb-2 max-w-3xl">
+            <input type="text" id="inviteName" placeholder="Full name"
+                   class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm
+                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+            <input type="email" id="inviteEmail" placeholder="colleague@company.com"
+                   class="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-2 text-sm
+                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+
+            <div class="relative">
+                <select id="inviteRole"
+                        class="appearance-none border border-gray-300 rounded-lg px-3 py-2
+                               text-sm text-gray-700 pr-8 focus:outline-none
+                               focus:ring-2 focus:ring-indigo-400 transition bg-white">
+                    <option value="member">Member</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <i data-lucide="chevron-down"
+                   class="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-1/2
+                          -translate-y-1/2 pointer-events-none"></i>
+            </div>
+
+            <button id="inviteBtn"
+                    class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700
+                           text-white text-sm font-medium rounded-lg transition shrink-0">
+                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                <span id="inviteBtnLabel">Send Invite</span>
+            </button>
+        </div>
+
+        <p class="text-xs text-gray-400 mb-5">
+            <strong>Admin</strong> — can invite, remove and manage all team members.
+            <strong>Member</strong> — portal access only, no team management.
+        </p>
+
+        <div id="teamList" class="space-y-2">
+
+            <div class="flex items-center justify-between px-4 py-3
+                        bg-indigo-50 border border-indigo-100 rounded-lg">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500
+                                flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        {{ session.get('name', 'U')[0].upper() }}
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-800">{{ session.get('name', '—') }}</p>
+                        <p class="text-xs text-gray-400">{{ session.get('user', '—') }}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs bg-indigo-100 text-indigo-700 font-semibold
+                                 px-2.5 py-0.5 rounded-full">Admin</span>
+                    <span class="text-xs text-gray-400 italic">You</span>
+                </div>
+            </div>
+
+            <div id="memberRows">
+                <div id="membersLoading"
+                     class="flex items-center gap-2 text-sm text-gray-400 py-3 px-1">
+                    <i data-lucide="loader" class="w-4 h-4 animate-spin"></i>
+                    Loading team members...
+                </div>
+            </div>
+        </div>
+
+        <p id="noMembersMsg" class="text-xs text-gray-400 mt-3 hidden">
+            No additional team members yet.
+        </p>
+    </section>
+    {% endif %}
+
+    <!-- ── LinkedIn Integration ────────────────────── -->
+    {% if session.get('role') == 'admin' %}
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-[#0A66C2] flex items-center
+                            justify-center shrink-0">
+                    <svg class="w-5 h-5 fill-white" viewBox="0 0 24 24">
+                        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037
+                                 -1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046
+                                 c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286z
+                                 M5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063
+                                 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0
+                                 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24
+                                 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-semibold text-gray-800">
+                            LinkedIn Integration
+                        </h2>
+                        {% if linkedin_connected %}
+                        <span style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;background:#dcfce7;color:#15803d;font-weight:500;padding:2px 8px;border-radius:9999px;">
+                            <i data-lucide="check-circle" class="w-3 h-3"></i> Connected
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-gray-400 mt-0.5">
+                        Post job openings directly to LinkedIn when you publish a JD.
+                    </p>
+                </div>
+            </div>
+            <span class="flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50
+                         border border-indigo-100 px-2.5 py-1 rounded-full shrink-0 ml-4">
+                <i data-lucide="shield-check" class="w-3 h-3"></i> Admin only
+            </span>
+        </div>
+
+        <div class="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-5 space-y-4">
+            {% if linkedin_connected %}
+            <p class="text-sm font-medium text-gray-700">Your LinkedIn account is connected.</p>
+            <p class="text-xs text-gray-500">JDs will be automatically shared on your LinkedIn feed when posted.</p>
+            {% else %}
+            <p class="text-sm font-medium text-gray-600">What you'll be able to do:</p>
+            <ul class="space-y-1">
+                {% set li_features = [
+                    "Connect your LinkedIn account with one click",
+                    "Post approved JDs directly from HireGenie",
+                    "Track which jobs are live on LinkedIn"
+                ] %}
+                {% for f in li_features %}
+                <li class="flex items-center gap-2 text-xs text-gray-500">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-gray-300 shrink-0"></i>
+                    {{ f }}
+                </li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+
+            <div class="pt-1">
+                {% if linkedin_connected %}
+                <a href="/linkedin/connect"
+                   style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:2px solid #0A66C2;color:#0A66C2;font-size:0.875rem;font-weight:500;border-radius:8px;text-decoration:none;transition:background 0.2s;"
+                   onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='transparent'">
+                    <svg style="width:16px;height:16px;fill:#0A66C2;flex-shrink:0;" viewBox="0 0 24 24">
+                        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                    </svg>
+                    Reconnect LinkedIn
+                </a>
+                {% else %}
+                <a href="/linkedin/connect"
+                   style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;background:#0A66C2;color:#ffffff;font-size:0.875rem;font-weight:500;border-radius:8px;text-decoration:none;transition:background 0.2s;"
+                   onmouseover="this.style.background='#004182'" onmouseout="this.style.background='#0A66C2'">
+                    <svg style="width:16px;height:16px;fill:#ffffff;flex-shrink:0;" viewBox="0 0 24 24">
+                        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                    </svg>
+                    Connect LinkedIn
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+
+    <!-- ── Google Meet Integration ───────────────────────────────────── -->
+    {% if session.get('role') == 'admin' %}
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                     style="background:#1a73e8;">
+                    <svg style="width:18px;height:18px;fill:white;" viewBox="0 0 24 24">
+                        <path d="M15 8v8H5V8h10m1-2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4V7a1 1 0 0 0-1-1z"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-base font-semibold text-gray-800">Google Meet Integration</h2>
+                        {% if google_meet_connected %}
+                        <span style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;background:#dcfce7;color:#15803d;font-weight:500;padding:2px 8px;border-radius:9999px;">
+                            <i data-lucide="check-circle" class="w-3 h-3"></i> Connected
+                        </span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-gray-400 mt-0.5">
+                        Auto-generate real Google Meet links for scheduled interviews.
+                    </p>
+                </div>
+            </div>
+            <span class="flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50
+                         border border-indigo-100 px-2.5 py-1 rounded-full shrink-0 ml-4">
+                <i data-lucide="shield-check" class="w-3 h-3"></i> Admin only
+            </span>
+        </div>
+
+        <div class="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-5 space-y-4">
+            {% if google_meet_connected %}
+            <p class="text-sm font-medium text-gray-700">Your Google account is connected.</p>
+            <p class="text-xs text-gray-500">Real Google Meet links will be generated and emailed to candidates automatically when you schedule an interview.</p>
+            {% else %}
+            <p class="text-sm font-medium text-gray-600">What you'll be able to do:</p>
+            <ul class="space-y-1">
+                <li class="flex items-center gap-2 text-xs text-gray-500">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-gray-300 shrink-0"></i>
+                    Auto-generate real Google Meet links per interview
+                </li>
+                <li class="flex items-center gap-2 text-xs text-gray-500">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-gray-300 shrink-0"></i>
+                    Links sent automatically to candidates in interview email
+                </li>
+                <li class="flex items-center gap-2 text-xs text-gray-500">
+                    <i data-lucide="check" class="w-3.5 h-3.5 text-gray-300 shrink-0"></i>
+                    Calendar event created with correct date and time
+                </li>
+            </ul>
+            <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <p class="text-xs text-amber-700 font-medium mb-1">⚙️ One-time setup required:</p>
+                <ol class="text-xs text-amber-600 space-y-1 list-decimal pl-4">
+                    <li>Go to <a href="https://console.cloud.google.com" target="_blank" class="underline">Google Cloud Console</a> → Create project → Enable Calendar API</li>
+                    <li>Click Connect below to authorize your Google account (one-time)</li>
+                </ol>
+            </div>
+            {% endif %}
+
+            <div class="pt-1">
+                {% if google_meet_connected %}
+                <a href="/admin/google-auth"
+                   style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border:2px solid #1a73e8;color:#1a73e8;font-size:0.875rem;font-weight:500;border-radius:8px;text-decoration:none;"
+                   onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='transparent'">
+                    Reconnect Google Account
+                </a>
+                {% else %}
+                <a href="/admin/google-auth"
+                   style="display:inline-flex;align-items:center;gap:8px;padding:8px 16px;background:#1a73e8;color:#ffffff;font-size:0.875rem;font-weight:500;border-radius:8px;text-decoration:none;"
+                   onmouseover="this.style.background='#1558b0'" onmouseout="this.style.background='#1a73e8'">
+                    <svg style="width:16px;height:16px;fill:white;" viewBox="0 0 24 24">
+                        <path d="M15 8v8H5V8h10m1-2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4V7a1 1 0 0 0-1-1z"/>
+                    </svg>
+                    Connect Google Account
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+
+    <!-- ── Knowledge Base ────────────────────────────────────────── -->
+    {% if session.get('role') == 'admin' %}
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-start justify-between mb-5">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-purple-50 flex items-center justify-center shrink-0">
+                    <i data-lucide="database" class="w-4 h-4 text-purple-500"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-semibold text-gray-800">Knowledge Base</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">
+                        Feed documents to improve AI generation for JDs and onboarding docs.
+                    </p>
+                </div>
+            </div>
+            <span class="flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50
+                         border border-indigo-100 px-2.5 py-1 rounded-full shrink-0 ml-4">
+                <i data-lucide="shield-check" class="w-3 h-3"></i> Admin only
+            </span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+            <!-- JD Templates -->
+            <div class="border border-gray-100 rounded-xl p-4 space-y-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-text" class="w-4 h-4 text-indigo-400"></i>
+                    <h3 class="text-sm font-semibold text-gray-700">JD Templates</h3>
+                </div>
+                <p class="text-xs text-gray-400">Upload past job descriptions to help AI generate accurate role-specific JDs.</p>
+                <div id="jdKbDropZone"
+                     class="border-2 border-dashed border-gray-200 rounded-lg p-4 text-center cursor-pointer
+                            hover:border-indigo-300 hover:bg-indigo-50 transition">
+                    <input type="file" id="jdKbInput" multiple accept=".pdf,.docx,.doc,.txt" class="hidden">
+                    <i data-lucide="upload-cloud" class="w-6 h-6 text-gray-300 mx-auto mb-1"></i>
+                    <p class="text-xs text-gray-500">Click or drag PDF / DOCX</p>
+                </div>
+                <div id="jdKbFileList" class="space-y-1"></div>
+                <button id="jdKbUploadBtn" onclick="kbUpload('jd')"
+                        class="w-full py-2 text-xs font-medium text-indigo-600 border border-indigo-200
+                               rounded-lg hover:bg-indigo-50 transition disabled:opacity-40"
+                        disabled>Upload JD Templates</button>
+            </div>
+
+            <!-- Onboarding Docs -->
+            <div class="border border-gray-100 rounded-xl p-4 space-y-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-signature" class="w-4 h-4 text-green-400"></i>
+                    <h3 class="text-sm font-semibold text-gray-700">Onboarding Documents</h3>
+                </div>
+                <p class="text-xs text-gray-400">Upload offer letters, NDAs, checklists to use as templates when onboarding new hires.</p>
+                <div id="obKbDropZone"
+                     class="border-2 border-dashed border-gray-200 rounded-lg p-4 text-center cursor-pointer
+                            hover:border-green-300 hover:bg-green-50 transition">
+                    <input type="file" id="obKbInput" multiple accept=".pdf,.docx,.doc,.txt" class="hidden">
+                    <i data-lucide="upload-cloud" class="w-6 h-6 text-gray-300 mx-auto mb-1"></i>
+                    <p class="text-xs text-gray-500">Click or drag PDF / DOCX</p>
+                </div>
+                <div id="obKbFileList" class="space-y-1"></div>
+                <button id="obKbUploadBtn" onclick="kbUpload('onboarding')"
+                        class="w-full py-2 text-xs font-medium text-green-600 border border-green-200
+                               rounded-lg hover:bg-green-50 transition disabled:opacity-40"
+                        disabled>Upload Onboarding Docs</button>
+            </div>
+        </div>
+
+        <!-- Upload progress -->
+        <div id="kbToastArea" class="mt-4 space-y-2"></div>
+    </section>
+    {% endif %}
+
+    <!-- ── Change Password ─────────────────────────────────────────── -->
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <h2 class="text-base font-semibold text-gray-800 mb-1">Change Password</h2>
+        <p class="text-xs text-gray-400 mb-5">Keep your account secure.</p>
+
+        <form id="changePasswordForm" class="space-y-3 max-w-md">
+            {% set pw_fields = [
+                { "id": "currentPw", "placeholder": "Current password" },
+                { "id": "newPw",     "placeholder": "New password (min 8 chars, 1 number, 1 special)" },
+                { "id": "confirmPw", "placeholder": "Confirm new password" }
+            ] %}
+            {% for f in pw_fields %}
+            <input type="password" id="{{ f.id }}" placeholder="{{ f.placeholder }}"
+                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm
+                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+            {% endfor %}
+
+            <ul class="space-y-1 pt-1">
+                <li id="rule-len"     class="flex items-center gap-1.5 text-xs text-gray-400">
+                    <i data-lucide="circle" class="w-3 h-3"></i> At least 8 characters
+                </li>
+                <li id="rule-num"     class="flex items-center gap-1.5 text-xs text-gray-400">
+                    <i data-lucide="circle" class="w-3 h-3"></i> At least one number
+                </li>
+                <li id="rule-special" class="flex items-center gap-1.5 text-xs text-gray-400">
+                    <i data-lucide="circle" class="w-3 h-3"></i> At least one special character
+                </li>
+            </ul>
+
+            <div class="pt-2">
+                <button id="changePasswordBtn" type="submit"
+                    class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white
+                           text-sm font-medium rounded-lg transition">
+                    Update Password
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- ── Notification Preferences ───────────────────────────────── -->
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <div class="flex items-center justify-between mb-1">
+            <h2 class="text-base font-semibold text-gray-800">Notification Preferences</h2>
+            <span id="notifPrefSaved" class="hidden text-xs text-green-600 font-medium">✓ Saved</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-5">Choose which in-app notifications you receive.</p>
+
+        <div class="space-y-5" id="notifPrefsContainer">
+            <!-- Toggles are rendered + wired by JS below -->
+            <p class="text-xs text-gray-400">Loading preferences…</p>
+        </div>
+    </section>
+
+</div>
+
+<!-- ── Remove confirmation modal ──────────────────────────────────── -->
+<div id="removeModal"
+     class="hidden fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 px-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+        <div class="flex items-center gap-3 mb-3">
+            <div class="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                <i data-lucide="user-minus" class="w-5 h-5 text-red-500"></i>
+            </div>
+            <h3 class="text-base font-semibold text-gray-800">Remove Team Member</h3>
+        </div>
+        <p class="text-sm text-gray-500 mb-1">Are you sure you want to remove:</p>
+        <p id="removeMemberName" class="text-sm font-semibold text-gray-800 mb-2"></p>
+        <p class="text-xs text-red-500 mb-5">
+            Their account will be deleted and they will lose access immediately.
+        </p>
+        <div class="flex justify-end gap-3">
+            <button id="cancelRemoveBtn"
+                    class="px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200
+                           text-gray-700 rounded-lg transition">Cancel</button>
+            <button id="confirmRemoveBtn"
+                    class="flex items-center gap-2 px-4 py-2 text-sm bg-red-600
+                           hover:bg-red-700 text-white rounded-lg transition">
+                <i data-lucide="user-minus" class="w-4 h-4"></i> Yes, Remove
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+{% endblock %}

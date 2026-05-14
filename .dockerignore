@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+.env
+env.yaml
+.git
+auth/
+credentials.json
+client_secret.json
+credentials_b64.txt
+client_secret_b64.txt
+resumes/

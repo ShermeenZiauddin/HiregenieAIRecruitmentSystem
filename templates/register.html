@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HireGenie – Create Account</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center px-4 py-10">
+
+<div class="w-full max-w-lg">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+
+        <!-- Logo -->
+        <div class="flex flex-col items-center mb-7">
+            <img src="https://cdn-icons-png.flaticon.com/512/6590/6590189.png"
+                 alt="HireGenie" class="w-12 h-12 mb-3">
+            <h1 class="text-xl font-bold text-gray-800">Create your account</h1>
+            <p class="text-sm text-gray-400 mt-1">Start hiring smarter with AI</p>
+        </div>
+
+        <!-- Server-side error -->
+        {% if error %}
+        <div class="flex items-center gap-2 bg-red-50 border border-red-200
+                    text-red-700 text-sm rounded-lg px-4 py-3 mb-5">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form id="registerForm" method="POST" novalidate
+              action="{{ url_for('auth.register') }}" class="space-y-5">
+
+            <!-- ── Company Info ─────────────────────────────────── -->
+            <div>
+                <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+                    Company Information
+                </h2>
+                <div class="space-y-3">
+                    <div>
+                        <label for="company_name"
+                               class="block text-xs font-medium text-gray-600 mb-1">
+                            Company Name <span class="text-red-400">*</span>
+                        </label>
+                        <input id="company_name" name="company_name" type="text"
+                               value="{{ company_name or '' }}"
+                               placeholder="Acme Corp" required
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="company_industry"
+                                   class="block text-xs font-medium text-gray-600 mb-1">Industry</label>
+                            <input id="company_industry" name="company_industry" type="text"
+                                   value="{{ company_industry or '' }}"
+                                   placeholder="e.g. Technology"
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                        </div>
+                        <div>
+                            <label for="company_website"
+                                   class="block text-xs font-medium text-gray-600 mb-1">Website</label>
+                            <input id="company_website" name="company_website" type="url"
+                                   value="{{ company_website or '' }}"
+                                   placeholder="https://acme.com"
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100"></div>
+
+            <!-- ── Your Account ─────────────────────────────────── -->
+            <div>
+                <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+                    Your Account
+                </h2>
+                <div class="space-y-3">
+
+                    <div>
+                        <label for="name"
+                               class="block text-xs font-medium text-gray-600 mb-1">
+                            Full Name <span class="text-red-400">*</span>
+                        </label>
+                        <input id="name" name="name" type="text"
+                               value="{{ name or '' }}"
+                               placeholder="Jane Smith" required autocomplete="name"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                    </div>
+
+                    <div>
+                        <label for="email"
+                               class="block text-xs font-medium text-gray-600 mb-1">
+                            Work Email <span class="text-red-400">*</span>
+                        </label>
+                        <input id="email" name="email" type="text"
+                               value="{{ email or '' }}"
+                               placeholder="you@company.com" required autocomplete="email"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                    </div>
+
+                    <!-- Password with strength indicator -->
+                    <div>
+                        <label for="password"
+                               class="block text-xs font-medium text-gray-600 mb-1">
+                            Password <span class="text-red-400">*</span>
+                        </label>
+                        <div class="relative">
+                            <input id="password" name="password" type="password"
+                                   placeholder="Min 8 chars, 1 number, 1 special char"
+                                   required autocomplete="new-password"
+                                   class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                          focus:outline-none focus:ring-2 focus:ring-indigo-400 transition pr-10">
+                            <button type="button" id="togglePw"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2
+                                           text-gray-400 hover:text-gray-600">
+                                <i data-lucide="eye" class="w-4 h-4" id="eyeIcon"></i>
+                            </button>
+                        </div>
+                        <!-- Strength rules displayed as checklist -->
+                        <ul class="mt-2 space-y-1" id="pwRules">
+                            <li id="rule-len"    class="flex items-center gap-1.5 text-xs text-gray-400">
+                                <i data-lucide="circle" class="w-3 h-3"></i> At least 8 characters
+                            </li>
+                            <li id="rule-num"    class="flex items-center gap-1.5 text-xs text-gray-400">
+                                <i data-lucide="circle" class="w-3 h-3"></i> At least one number
+                            </li>
+                            <li id="rule-special" class="flex items-center gap-1.5 text-xs text-gray-400">
+                                <i data-lucide="circle" class="w-3 h-3"></i> At least one special character
+                            </li>
+                        </ul>
+                        <p id="pwError" class="hidden text-xs text-red-500 mt-1"></p>
+                    </div>
+
+                    <div>
+                        <label for="confirm_password"
+                               class="block text-xs font-medium text-gray-600 mb-1">
+                            Confirm Password <span class="text-red-400">*</span>
+                        </label>
+                        <input id="confirm_password" name="confirm_password" type="password"
+                               placeholder="Repeat your password"
+                               required autocomplete="new-password"
+                               class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm
+                                      focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                        <p id="confirmError" class="hidden text-xs text-red-500 mt-1"></p>
+                    </div>
+
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white
+                           text-sm font-semibold rounded-lg transition">
+                Create Account
+            </button>
+
+        </form>
+
+        <p class="text-center text-sm text-gray-400 mt-5">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}"
+               class="text-indigo-600 font-medium hover:underline">Sign in</a>
+        </p>
+
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    lucide.createIcons();
+
+    // ── Show/hide password ────────────────────────────────────
+    const toggle  = document.getElementById("togglePw");
+    const pwInput = document.getElementById("password");
+    const eyeIcon = document.getElementById("eyeIcon");
+    toggle.addEventListener("click", () => {
+        const isHidden = pwInput.type === "password";
+        pwInput.type   = isHidden ? "text" : "password";
+        eyeIcon.setAttribute("data-lucide", isHidden ? "eye-off" : "eye");
+        lucide.createIcons();
+    });
+
+    // ── Live password rule checker ────────────────────────────
+    function checkRule(ruleId, passed) {
+        const li   = document.getElementById(ruleId);
+        const icon = li.querySelector("i");
+        if (passed) {
+            li.classList.remove("text-gray-400"); li.classList.add("text-green-600");
+            icon.setAttribute("data-lucide", "check-circle");
+        } else {
+            li.classList.remove("text-green-600"); li.classList.add("text-gray-400");
+            icon.setAttribute("data-lucide", "circle");
+        }
+        lucide.createIcons();
+    }
+
+    pwInput.addEventListener("input", () => {
+        const v = pwInput.value;
+        checkRule("rule-len",     v.length >= 8);
+        checkRule("rule-num",     /[0-9]/.test(v));
+        checkRule("rule-special", /[!@#$%^&*(),.?":{}|<>_\-\+=/\\]/.test(v));
+    });
+
+    // ── Strict email regex ────────────────────────────────────
+    function isValidEmail(val) {
+        return /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(val.trim());
+    }
+
+    // ── Field error helpers ───────────────────────────────────
+    function showError(inputEl, msg) {
+        inputEl.classList.add("border-red-400", "ring-2", "ring-red-100");
+        inputEl.classList.remove("border-gray-300");
+        let err = inputEl.parentNode.querySelector(".field-error");
+        if (!err) {
+            err = document.createElement("p");
+            err.className = "field-error text-xs text-red-500 mt-1";
+            inputEl.parentNode.appendChild(err);
+        }
+        err.textContent = msg;
+        err.classList.remove("hidden");
+    }
+
+    function clearError(inputEl) {
+        inputEl.classList.remove("border-red-400", "ring-2", "ring-red-100");
+        inputEl.classList.add("border-gray-300");
+        const err = inputEl.parentNode.querySelector(".field-error");
+        if (err) err.classList.add("hidden");
+    }
+
+    // ── Live validation on blur ───────────────────────────────
+    const companyInput = document.getElementById("company_name");
+    const nameInput    = document.getElementById("name");
+    const emailInput   = document.getElementById("email");
+
+    companyInput.addEventListener("blur", () => {
+        if (companyInput.value.trim().length < 2)
+            showError(companyInput, "Company name must be at least 2 characters.");
+        else clearError(companyInput);
+    });
+
+    nameInput.addEventListener("blur", () => {
+        const v = nameInput.value.trim();
+        if (v.length < 2)
+            showError(nameInput, "Full name must be at least 2 characters.");
+        else if (/^[0-9]+$/.test(v))
+            showError(nameInput, "Name cannot be numbers only.");
+        else clearError(nameInput);
+    });
+
+    emailInput.addEventListener("blur", () => {
+        if (!isValidEmail(emailInput.value))
+            showError(emailInput, "Please enter a valid email (e.g. you@company.com).");
+        else clearError(emailInput);
+    });
+    emailInput.addEventListener("input", () => {
+        if (isValidEmail(emailInput.value)) clearError(emailInput);
+    });
+
+    // ── Password validation ───────────────────────────────────
+    function validatePassword(pw) {
+        if (pw.length < 8)        return "Password must be at least 8 characters.";
+        if (!/[0-9]/.test(pw))    return "Password must contain at least one number.";
+        if (!/[!@#$%^&*(),.?":{}|<>_\-\+=/\\]/.test(pw))
+                                  return "Password must contain at least one special character.";
+        return null;
+    }
+
+    // ── Form submit — validate ALL fields, show ALL errors ────
+    document.getElementById("registerForm").addEventListener("submit", (e) => {
+        let hasError = false;
+
+        // Company name
+        if (companyInput.value.trim().length < 2) {
+            showError(companyInput, "Company name must be at least 2 characters.");
+            hasError = true;
+        } else clearError(companyInput);
+
+        // Full name
+        const nameVal = nameInput.value.trim();
+        if (nameVal.length < 2) {
+            showError(nameInput, "Full name must be at least 2 characters.");
+            hasError = true;
+        } else if (/^[0-9]+$/.test(nameVal)) {
+            showError(nameInput, "Name cannot be numbers only.");
+            hasError = true;
+        } else clearError(nameInput);
+
+        // Email
+        if (!isValidEmail(emailInput.value)) {
+            showError(emailInput, "Please enter a valid email (e.g. you@company.com).");
+            hasError = true;
+        } else clearError(emailInput);
+
+        // Password
+        const pw    = pwInput.value;
+        const pwErr = document.getElementById("pwError");
+        const pwMsg = validatePassword(pw);
+        if (pwMsg) {
+            pwErr.textContent = pwMsg;
+            pwErr.classList.remove("hidden");
+            hasError = true;
+        } else {
+            pwErr.classList.add("hidden");
+        }
+
+        // Confirm password
+        const confirm = document.getElementById("confirm_password").value;
+        const conErr  = document.getElementById("confirmError");
+        if (pw !== confirm) {
+            conErr.textContent = "Passwords do not match.";
+            conErr.classList.remove("hidden");
+            hasError = true;
+        } else {
+            conErr.classList.add("hidden");
+        }
+
+        if (hasError) {
+            e.preventDefault();
+            // Scroll to first visible error
+            const firstErr = document.querySelector(".field-error:not(.hidden), #pwError:not(.hidden), #confirmError:not(.hidden)");
+            if (firstErr) firstErr.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    });
+});
+</script>
+</body>
+</html>

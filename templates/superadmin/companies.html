@@ -1,0 +1,309 @@
+{% extends "superadmin/base.html" %}
+{% block title %}Companies — HireGenie Admin{% endblock %}
+{% block page_title %}Registered Companies{% endblock %}
+
+{% block content %}
+
+<!-- Search + filter bar -->
+<div class="flex flex-col sm:flex-row gap-3 mb-6">
+    <div class="relative flex-1">
+        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500"></i>
+        <input id="searchInput" type="text" placeholder="Search by name, industry, website…"
+            class="w-full bg-white/5 border border-white/10 text-white rounded-lg pl-9 pr-4 py-2.5 text-sm
+                   placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+    </div>
+    <select id="industryFilter"
+        class="bg-white/5 border border-white/10 text-slate-300 rounded-lg px-3 py-2.5 text-sm
+               focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+        <option value="">All industries</option>
+    </select>
+</div>
+
+<!-- Table -->
+<div class="bg-white/5 border border-white/10 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+        <thead>
+            <tr class="border-b border-white/10 text-left">
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide">Company</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide hidden md:table-cell">Industry</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide hidden lg:table-cell">Users</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide hidden lg:table-cell">JDs</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide hidden xl:table-cell">Hired</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide hidden xl:table-cell">Registered</th>
+                <th class="px-4 py-3 text-xs font-medium text-slate-400 uppercase tracking-wide">Actions</th>
+            </tr>
+        </thead>
+        <tbody id="companiesBody">
+            <tr><td colspan="7" class="px-4 py-10 text-center text-slate-500 text-sm">Loading…</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<p id="countLabel" class="text-xs text-slate-600 mt-3"></p>
+
+
+<!-- ── Detail / Edit Modal ── -->
+<div id="detailModal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="building-2" class="w-4 h-4 text-indigo-400"></i>
+                <span id="modalCompanyName">Company Details</span>
+            </h3>
+            <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white transition">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div class="px-6 py-5 space-y-5">
+            <!-- Edit fields -->
+            <div class="grid grid-cols-1 gap-4">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Company Name <span class="text-red-400">*</span></label>
+                    <input id="editName" type="text"
+                        class="w-full bg-white/5 border border-white/10 text-white rounded-lg px-3 py-2 text-sm
+                               focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Industry</label>
+                    <input id="editIndustry" type="text"
+                        class="w-full bg-white/5 border border-white/10 text-white rounded-lg px-3 py-2 text-sm
+                               focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Website</label>
+                    <input id="editWebsite" type="text"
+                        class="w-full bg-white/5 border border-white/10 text-white rounded-lg px-3 py-2 text-sm
+                               focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+            </div>
+
+            <!-- Users -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Team Members</p>
+                <div id="modalUsers" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Recent JDs -->
+            <div>
+                <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">Recent Job Posts</p>
+                <div id="modalJDs" class="space-y-1.5 max-h-32 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between px-6 py-4 border-t border-white/10">
+            <button id="deleteCompanyBtn" onclick="confirmDelete()"
+                class="flex items-center gap-2 text-red-400 hover:text-red-300 text-sm transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i> Delete Company
+            </button>
+            <div class="flex gap-3">
+                <button onclick="closeDetailModal()"
+                    class="px-4 py-2 text-sm bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg transition">
+                    Cancel
+                </button>
+                <button onclick="saveCompany()"
+                    class="px-4 py-2 text-sm bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition font-medium">
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Delete Confirm ── -->
+<div id="deleteModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[60] p-4">
+    <div class="bg-slate-900 border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+        <div class="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4">
+            <i data-lucide="alert-triangle" class="w-6 h-6 text-red-400"></i>
+        </div>
+        <h3 class="text-base font-semibold text-white mb-2">Delete Company?</h3>
+        <p class="text-sm text-slate-400 mb-6">This will permanently delete <strong id="deleteCompanyNameLabel" class="text-white"></strong> and all associated data. This cannot be undone.</p>
+        <div class="flex gap-3">
+            <button onclick="document.getElementById('deleteModal').classList.add('hidden')"
+                class="flex-1 px-4 py-2 text-sm bg-white/5 hover:bg-white/10 text-slate-300 rounded-lg transition">
+                Cancel
+            </button>
+            <button id="confirmDeleteBtn"
+                class="flex-1 px-4 py-2 text-sm bg-red-600 hover:bg-red-500 text-white rounded-lg transition font-medium">
+                Yes, Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _companies   = [];
+let _currentId   = null;
+
+function showToast(msg, type = "info") {
+    const t = document.createElement("div");
+    const color = type === "error" ? "bg-red-600" : type === "success" ? "bg-green-600" : "bg-indigo-600";
+    t.className = `fixed bottom-5 right-5 z-[999] ${color} text-white text-sm px-4 py-3 rounded-xl shadow-xl`;
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+}
+
+async function loadCompanies() {
+    const res  = await fetch("/superadmin/api/companies");
+    const data = await res.json();
+    if (data.error) { showToast("Failed to load companies.", "error"); return; }
+    _companies = data.companies;
+    populateIndustryFilter();
+    renderTable(_companies);
+}
+
+function populateIndustryFilter() {
+    const sel = document.getElementById("industryFilter");
+    const industries = [...new Set(_companies.map(c => c.industry).filter(i => i && i !== "—"))].sort();
+    industries.forEach(ind => {
+        const opt = document.createElement("option");
+        opt.value = ind; opt.textContent = ind;
+        sel.appendChild(opt);
+    });
+}
+
+function renderTable(list) {
+    const tbody = document.getElementById("companiesBody");
+    document.getElementById("countLabel").textContent = `Showing ${list.length} of ${_companies.length} companies`;
+    if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">No companies found.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = list.map(c => `
+        <tr class="border-b border-white/5 hover:bg-white/5 transition cursor-pointer" onclick="openDetail(${c.id})">
+            <td class="px-4 py-3">
+                <p class="font-medium text-white text-sm">${escHtml(c.name)}</p>
+                <p class="text-xs text-slate-500">${escHtml(c.website)}</p>
+            </td>
+            <td class="px-4 py-3 text-slate-400 text-xs hidden md:table-cell">${escHtml(c.industry)}</td>
+            <td class="px-4 py-3 text-slate-300 text-sm hidden lg:table-cell">${c.user_count}</td>
+            <td class="px-4 py-3 text-slate-300 text-sm hidden lg:table-cell">${c.jd_count}</td>
+            <td class="px-4 py-3 text-slate-300 text-sm hidden xl:table-cell">${c.hired_count}</td>
+            <td class="px-4 py-3 text-slate-500 text-xs hidden xl:table-cell">${c.created_at}</td>
+            <td class="px-4 py-3">
+                <button class="text-xs text-indigo-400 hover:text-indigo-300 transition px-2 py-1 rounded-md hover:bg-indigo-500/10">
+                    Edit
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+function filterTable() {
+    const q   = document.getElementById("searchInput").value.toLowerCase();
+    const ind = document.getElementById("industryFilter").value;
+    const filtered = _companies.filter(c =>
+        (!q || c.name.toLowerCase().includes(q) || c.industry.toLowerCase().includes(q) || c.website.toLowerCase().includes(q)) &&
+        (!ind || c.industry === ind)
+    );
+    renderTable(filtered);
+}
+
+document.getElementById("searchInput").addEventListener("input", filterTable);
+document.getElementById("industryFilter").addEventListener("change", filterTable);
+
+// ── Detail Modal ──────────────────────────────────────────────
+async function openDetail(id) {
+    _currentId = id;
+    const res  = await fetch(`/superadmin/api/companies/${id}`);
+    const data = await res.json();
+    if (data.error) { showToast("Failed to load company.", "error"); return; }
+
+    document.getElementById("modalCompanyName").textContent = data.name;
+    document.getElementById("editName").value     = data.name;
+    document.getElementById("editIndustry").value = data.industry;
+    document.getElementById("editWebsite").value  = data.website;
+    document.getElementById("deleteCompanyNameLabel").textContent = data.name;
+
+    // Users
+    const usersEl = document.getElementById("modalUsers");
+    usersEl.innerHTML = data.users.length
+        ? data.users.map(u => `
+            <div class="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
+                <div>
+                    <p class="text-xs font-medium text-white">${escHtml(u.name)}</p>
+                    <p class="text-xs text-slate-500">${escHtml(u.email)}</p>
+                </div>
+                <span class="text-xs px-2 py-0.5 rounded-full ${u.role === 'admin' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-white/10 text-slate-400'}">
+                    ${u.role}
+                </span>
+            </div>`).join("")
+        : `<p class="text-xs text-slate-500">No users found.</p>`;
+
+    // JDs
+    const jdsEl = document.getElementById("modalJDs");
+    jdsEl.innerHTML = data.recent_jds.length
+        ? data.recent_jds.map(j => `
+            <div class="flex items-center justify-between bg-white/5 rounded-lg px-3 py-2">
+                <p class="text-xs text-slate-300 truncate flex-1">${escHtml(j.title || "Untitled")}</p>
+                <span class="text-xs ml-3 ${j.posted ? 'text-green-400' : 'text-slate-500'}">
+                    ${j.posted ? "Live" : "Draft"}
+                </span>
+            </div>`).join("")
+        : `<p class="text-xs text-slate-500">No job posts yet.</p>`;
+
+    document.getElementById("detailModal").classList.remove("hidden");
+    lucide.createIcons();
+}
+
+function closeDetailModal() {
+    document.getElementById("detailModal").classList.add("hidden");
+    _currentId = null;
+}
+
+async function saveCompany() {
+    if (!_currentId) return;
+    const name     = document.getElementById("editName").value.trim();
+    const industry = document.getElementById("editIndustry").value.trim();
+    const website  = document.getElementById("editWebsite").value.trim();
+    if (!name) { showToast("Company name is required.", "error"); return; }
+
+    const res = await fetch(`/superadmin/api/companies/${_currentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, industry, website }),
+    });
+    const data = await res.json();
+    if (data.error) { showToast("Save failed: " + data.error, "error"); return; }
+
+    showToast("Company updated.", "success");
+    closeDetailModal();
+    loadCompanies();
+}
+
+function confirmDelete() {
+    document.getElementById("deleteModal").classList.remove("hidden");
+    lucide.createIcons();
+    document.getElementById("confirmDeleteBtn").onclick = async () => {
+        const res  = await fetch(`/superadmin/api/companies/${_currentId}`, { method: "DELETE" });
+        const data = await res.json();
+        if (data.error) { showToast("Delete failed: " + data.error, "error"); return; }
+        document.getElementById("deleteModal").classList.add("hidden");
+        closeDetailModal();
+        showToast("Company deleted.", "success");
+        loadCompanies();
+    };
+}
+
+function escHtml(str) {
+    return (str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// Close modals on backdrop click
+document.getElementById("detailModal").addEventListener("click", e => {
+    if (e.target === document.getElementById("detailModal")) closeDetailModal();
+});
+
+loadCompanies();
+
+// Check for ?filter=new and auto-sort/filter newest
+const params = new URLSearchParams(window.location.search);
+if (params.get("filter") === "new") {
+    document.getElementById("searchInput").placeholder = "Showing newest registrations…";
+}
+</script>
+{% endblock %}

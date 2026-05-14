@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-8">
+    <h1 class="text-2xl font-bold text-gray-800">Dashboard</h1>
+    <p class="text-sm text-gray-500 mt-1">Welcome back! Here's your recruitment overview.</p>
+</div>
+
+<!-- Stat Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+    {% set stats = [
+        { "label": "Total Candidates",     "value": total_candidates,      "delta": "All time",         "icon": "users",        "color": "text-blue-500",   "bg": "bg-blue-50"   },
+        { "label": "Active Job Posts",     "value": active_jobs,           "delta": "Currently posted", "icon": "file-text",    "color": "text-purple-500", "bg": "bg-purple-50" },
+        { "label": "Interviews Today",     "value": interviews_today,      "delta": "Scheduled today",  "icon": "calendar",     "color": "text-pink-500",   "bg": "bg-pink-50"   },
+        { "label": "Approved This Month",  "value": approved_this_month,   "delta": "This month",       "icon": "trending-up",  "color": "text-green-500",  "bg": "bg-green-50"  }
+    ] %}
+    {% for stat in stats %}
+    <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6 flex items-center justify-between hover:shadow-md transition">
+        <div>
+            <p class="text-xs text-gray-500 uppercase tracking-wide font-medium">{{ stat.label }}</p>
+            <h2 class="text-2xl font-bold text-gray-800 mt-1">{{ stat.value }}</h2>
+            <p class="text-xs text-green-600 font-medium mt-1">{{ stat.delta }}</p>
+        </div>
+        <div class="w-10 h-10 {{ stat.bg }} rounded-xl flex items-center justify-center shrink-0">
+            <i data-lucide="{{ stat.icon }}" class="w-5 h-5 {{ stat.color }}"></i>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+
+    <!-- Candidate Pipeline Donut -->
+    <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6 flex flex-col">
+        <h2 class="text-base font-semibold text-gray-800 flex items-center gap-2 mb-1">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-purple-500"></i>
+            Hiring Funnel
+        </h2>
+        <p class="text-xs text-gray-400 mb-4">Current pipeline distribution</p>
+        <div class="flex-1 flex items-center justify-center relative h-48">
+            {% if pipeline and pipeline | selectattr('count', 'gt', 0) | list %}
+                <canvas id="pipelineDonut"></canvas>
+            {% else %}
+                <p class="text-sm text-gray-400 text-center">No pipeline data yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pipeline Bars (original) + Mini line chart -->
+    <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+        <h2 class="text-base font-semibold text-gray-800 flex items-center gap-2 mb-1">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-indigo-500"></i>
+            Pipeline Stages
+        </h2>
+        <p class="text-xs text-gray-400 mb-5">Candidate counts per stage</p>
+        <div class="space-y-4">
+            {% if pipeline %}
+                {% for item in pipeline %}
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span class="font-medium text-gray-700">{{ item.stage }}</span>
+                        <span class="text-gray-400">{{ item.count }} candidate{{ 's' if item.count != 1 else '' }}</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2 rounded-full">
+                        <div class="{{ item.color }} h-2 rounded-full transition-all duration-500"
+                             style="width: {{ item.pct }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-sm text-gray-400 text-center py-6">No pipeline data yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Interview Status Doughnut -->
+    <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6 flex flex-col">
+        <h2 class="text-base font-semibold text-gray-800 flex items-center gap-2 mb-1">
+            <i data-lucide="trending-up" class="w-4 h-4 text-green-500"></i>
+            Stage Conversion Rates
+        </h2>
+        <p class="text-xs text-gray-400 mb-5">How candidates progress through each stage</p>
+        <div class="flex-1 flex flex-col justify-center space-y-5">
+            {% if pipeline and pipeline|length >= 2 %}
+                {% set applied   = pipeline[0].count %}
+                {% set screening = pipeline[1].count %}
+                {% set interview = pipeline[2].count if pipeline|length > 2 else 0 %}
+
+                {% set r1 = ((screening / applied * 100) | round(0) | int) if applied > 0 else 0 %}
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+                            <span class="text-xs font-medium text-gray-700">Applied → Screening</span>
+                        </div>
+                        <span class="text-sm font-bold text-indigo-600">{{ r1 }}%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2.5 rounded-full">
+                        <div class="h-2.5 rounded-full bg-indigo-500 transition-all duration-700" style="width:{{ r1 }}%"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-400 mt-1">{{ screening }} of {{ applied }} moved forward</p>
+                </div>
+
+                {% set r2 = ((interview / screening * 100) | round(0) | int) if screening > 0 else 0 %}
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-purple-500 shrink-0"></span>
+                            <span class="text-xs font-medium text-gray-700">Screening → Interview</span>
+                        </div>
+                        <span class="text-sm font-bold text-purple-600">{{ r2 }}%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2.5 rounded-full">
+                        <div class="h-2.5 rounded-full bg-purple-500 transition-all duration-700" style="width:{{ r2 }}%"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-400 mt-1">{{ interview }} of {{ screening }} reached interview</p>
+                </div>
+
+                {% set r3 = ((interview / applied * 100) | round(0) | int) if applied > 0 else 0 %}
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-green-500 shrink-0"></span>
+                            <span class="text-xs font-medium text-gray-700">Overall (Applied → Interview)</span>
+                        </div>
+                        <span class="text-sm font-bold text-green-600">{{ r3 }}%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2.5 rounded-full">
+                        <div class="h-2.5 rounded-full bg-green-500 transition-all duration-700" style="width:{{ r3 }}%"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-400 mt-1">{{ interview }} of {{ applied }} made it to interview</p>
+                </div>
+            {% else %}
+                <div class="flex flex-col items-center justify-center h-32 text-center">
+                    <i data-lucide="percent" class="w-8 h-8 text-gray-200 mb-2"></i>
+                    <p class="text-sm text-gray-400">No data yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+
+
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    lucide.createIcons();
+
+    // Pipeline Donut
+    const pipelineCanvas = document.getElementById("pipelineDonut");
+    if (pipelineCanvas) {
+        const pipeline = {{ pipeline | tojson }};
+        const counts = pipeline.map(p => p.count);
+        if (counts.some(c => c > 0)) {
+            new Chart(pipelineCanvas, {
+                type: "doughnut",
+                data: {
+                    labels: pipeline.map(p => p.stage),
+                    datasets: [{
+                        data: counts,
+                        backgroundColor: ["#6366f1","#8b5cf6","#ec4899"],
+                        borderWidth: 0,
+                        hoverOffset: 8,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: "68%",
+                    plugins: {
+                        legend: { position: "bottom", labels: { font: { size: 12 }, padding: 12 } }
+                    }
+                }
+            });
+        }
+    }
+
+    // Interview status donut removed (replaced by Stage Conversion Rates card)
+});
+</script>
+{% endblock %}

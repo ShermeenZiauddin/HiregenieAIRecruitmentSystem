@@ -1,0 +1,475 @@
+{% extends "base.html" %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<div class="mb-6 flex items-center justify-between flex-wrap gap-3">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800">Monitor Job Postings</h1>
+        <p class="text-sm text-gray-500 mt-1">Real-time analytics, AI suggestions, and engagement insights.</p>
+    </div>
+    <button id="sendReportBtn"
+            class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition shadow-sm">
+        <i data-lucide="mail" class="w-4 h-4"></i>
+        Send Weekly Report Now
+    </button>
+</div>
+
+<!-- KPI Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8" id="kpiCards">
+    <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6 animate-pulse col-span-4"><div class="h-4 w-32 bg-gray-100 rounded"></div></div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+    <!-- Top Performing Jobs by Conversion Rate -->
+    <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <h2 class="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i> Top Jobs by Conversion Rate
+        </h2>
+        <div class="flex items-center justify-between mb-4">
+            <p class="text-xs text-gray-400">Which postings turn views into applicants most effectively</p>
+            <button id="conversionToggleBtn"
+                    onclick="toggleConversionFilter()"
+                    class="text-xs font-medium px-2.5 py-1 rounded-full border border-gray-200 text-gray-500 hover:border-indigo-400 hover:text-indigo-600 transition flex items-center gap-1">
+                <i data-lucide="eye" class="w-3 h-3"></i>
+                <span id="conversionToggleLabel">Show Expired</span>
+            </button>
+        </div>
+        <div id="conversionLeaderboard" class="space-y-3 overflow-y-auto" style="max-height:224px;">
+            <p class="text-xs text-gray-400">Loading…</p>
+        </div>
+    </div>
+    <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <h2 class="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-purple-500"></i> Views → Clicks → Applications Funnel
+        </h2>
+        <p class="text-xs text-gray-400 mb-4">Overall engagement funnel across all postings</p>
+        <div class="relative h-56 flex items-center justify-center"><canvas id="funnelChart"></canvas></div>
+    </div>
+</div>
+
+<!-- Engagement Grouped Bar -->
+<div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6 mb-8">
+    <h2 class="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-2">
+        <i data-lucide="trending-up" class="w-4 h-4 text-green-500"></i> Engagement by Job Post
+    </h2>
+    <p class="text-xs text-gray-400 mb-4">Views, clicks, and applications side-by-side</p>
+    <div class="relative h-56"><canvas id="engagementChart"></canvas></div>
+</div>
+
+<!-- AI Suggestions -->
+<div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6 mb-8">
+    <div class="flex items-center justify-between mb-1">
+        <h2 class="text-sm font-semibold text-gray-700 flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i>
+            GPT-Powered Suggestions
+        </h2>
+        <div class="flex items-center gap-2">
+            <span id="suggestionsTimestamp" class="text-xs text-gray-400 hidden">
+                Generated at <span id="suggestionsTime"></span>
+            </span>
+            <button id="runMonitorBtn" onclick="triggerAIMonitor()"
+                class="text-xs font-medium px-3 py-1.5 rounded-lg border border-indigo-200
+                       text-indigo-600 hover:bg-indigo-50 transition flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                Run Now
+            </button>
+        </div>
+    </div>
+    <p class="text-xs text-gray-400 mb-5">
+        AI analyses your job stats daily at 9 AM and sends you an email digest.
+        Click "Run Now" to generate fresh suggestions instantly.
+    </p>
+    <div id="suggestionsList">
+        <div class="flex items-center gap-3 p-4 bg-gray-50 rounded-xl border border-gray-100">
+            <div class="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+            <p class="text-sm text-gray-500">Loading today's suggestions…</p>
+        </div>
+    </div>
+</div>
+
+<!-- Job Cards -->
+<div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+    <h2 class="text-base font-semibold text-gray-800 mb-1">All Posted Jobs</h2>
+    <p class="text-xs text-gray-400 mb-5">Detailed metrics per posting</p>
+    <div id="jobCards"><div class="border border-gray-100 rounded-xl p-5 animate-pulse"><div class="h-4 w-48 bg-gray-100 rounded"></div></div></div>
+</div>
+
+<!-- Repost Modal -->
+<div id="repostModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
+    <div class="bg-white rounded-2xl shadow-2xl p-7 w-full max-w-sm mx-4">
+        <h3 class="text-lg font-bold text-gray-800 mb-1">Repost Job</h3>
+        <p class="text-sm text-gray-500 mb-5">Set a new deadline and repost this job to attract more applicants.</p>
+        <input type="hidden" id="repostJdId">
+        <label class="block text-xs font-medium text-gray-600 mb-1">New Deadline</label>
+        <input type="date" id="repostDeadline"
+               class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm mb-5 focus:outline-none focus:ring-2 focus:ring-indigo-400">
+        <div class="flex gap-3">
+            <button onclick="closeRepostModal()"
+                    class="flex-1 border border-gray-200 text-gray-600 text-sm py-2 rounded-lg hover:bg-gray-50 transition">Cancel</button>
+            <button onclick="confirmRepost()"
+                    class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 rounded-lg transition">Repost</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    lucide.createIcons();
+    await loadAnalytics();
+    loadAISuggestions();   // load GPT suggestions from cache (non-blocking)
+    setupReportButton();
+});
+
+async function loadAnalytics() {
+    let data = [];
+    try {
+        const res = await fetch("/api/jd-analytics");
+        data = await res.json();
+        if (!Array.isArray(data)) data = [];
+    } catch(e) { console.error(e); }
+    renderKPIs(data);
+    renderCharts(data);
+    renderJobCards(data);
+}
+
+function renderKPIs(data) {
+    const totalViews  = data.reduce((s,d)=>s+(d.views||0),0);
+    const totalApps   = data.reduce((s,d)=>s+(d.applications||0),0);
+    const totalClicks = data.reduce((s,d)=>s+(d.clicks||0),0);
+    const activeJobs  = data.filter(d=>d.is_active).length;
+    const avgCR = totalViews>0?(totalClicks/totalViews*100).toFixed(1):"0.0";
+
+    const cards=[
+        {label:"Total Views",       value:totalViews.toLocaleString(), delta:"Across all postings", icon:"eye",          color:"text-blue-500",   bg:"bg-blue-50"},
+        {label:"Total Applications",value:totalApps.toLocaleString(),  delta:"All time",            icon:"users",         color:"text-purple-500", bg:"bg-purple-50"},
+        {label:"Avg Click Rate",    value:`${avgCR}%`,                  delta:"Views → Clicks",      icon:"mouse-pointer", color:"text-indigo-500", bg:"bg-indigo-50"},
+        {label:"Active Job Posts",  value:activeJobs,                   delta:"Currently posted",    icon:"briefcase",     color:"text-green-500",  bg:"bg-green-50"},
+    ];
+    document.getElementById("kpiCards").innerHTML=cards.map(c=>`
+        <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-6 flex items-center justify-between hover:shadow-md transition">
+            <div>
+                <p class="text-xs text-gray-500 uppercase tracking-wide font-medium mb-1">${c.label}</p>
+                <h2 class="text-3xl font-bold text-gray-800">${c.value}</h2>
+                <p class="text-xs text-green-600 font-medium mt-1">${c.delta}</p>
+            </div>
+            <div class="w-10 h-10 ${c.bg} rounded-xl flex items-center justify-center shrink-0">
+                <i data-lucide="${c.icon}" class="w-5 h-5 ${c.color}"></i>
+            </div>
+        </div>`).join("");
+    lucide.createIcons();
+}
+
+let _conversionAllData = [];
+let _conversionShowAll = false;
+
+function toggleConversionFilter() {
+    _conversionShowAll = !_conversionShowAll;
+    const label = document.getElementById("conversionToggleLabel");
+    const btn = document.getElementById("conversionToggleBtn");
+    if (_conversionShowAll) {
+        label.textContent = "Active Only";
+        btn.classList.add("border-indigo-400", "text-indigo-600");
+        btn.classList.remove("border-gray-200", "text-gray-500");
+    } else {
+        label.textContent = "Show Expired";
+        btn.classList.remove("border-indigo-400", "text-indigo-600");
+        btn.classList.add("border-gray-200", "text-gray-500");
+    }
+    lucide.createIcons();
+    renderConversionLeaderboard(_conversionAllData);
+}
+
+function renderConversionLeaderboard(data) {
+    _conversionAllData = data;
+    const el = document.getElementById("conversionLeaderboard");
+    if (!data.length) { el.innerHTML = `<p class="text-xs text-gray-400">No data yet.</p>`; return; }
+    // Filter: active only unless showAll
+    const filtered = _conversionShowAll ? data : data.filter(d => d.is_active);
+    if (!filtered.length) {
+        el.innerHTML = `<p class="text-xs text-gray-400">No active postings yet. <button onclick="toggleConversionFilter()" class="text-indigo-500 underline">Show all</button></p>`;
+        return;
+    }
+    const ranked = [...filtered]
+        .map(d => ({title:d.title,views:d.views||0,applications:d.applications||0,
+            rate:d.views>0?((d.applications/d.views)*100):0,is_active:d.is_active}))
+        .sort((a,b)=>b.rate-a.rate);
+    const maxRate = ranked[0]?.rate||1;
+    const medals = ["🥇","🥈","🥉"];
+    const barColors = ["#6366f1","#8b5cf6","#ec4899","#06b6d4","#10b981","#f59e0b"];
+    el.innerHTML = ranked.map((d,i)=>{
+        const pct = maxRate>0?(d.rate/maxRate*100).toFixed(0):0;
+        const shortTitle = d.title.length>26?d.title.slice(0,26)+"…":d.title;
+        const badge = d.is_active
+            ?`<span class="text-xs bg-green-100 text-green-700 font-semibold px-1.5 py-0.5 rounded-full shrink-0">Active</span>`
+            :`<span class="text-xs bg-red-100 text-red-600 font-semibold px-1.5 py-0.5 rounded-full shrink-0">Expired</span>`;
+        const medal = i<3?`<span class="text-base leading-none">${medals[i]}</span>`
+            :`<span class="text-xs font-bold text-gray-400 w-5 text-center shrink-0">#${i+1}</span>`;
+        const color = barColors[i%barColors.length];
+        return `<div class="flex items-center gap-3">
+            ${medal}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+                    <span class="text-xs font-medium text-gray-700 truncate">${shortTitle}</span>${badge}
+                </div>
+                <div class="w-full bg-gray-100 rounded-full h-1.5">
+                    <div class="h-1.5 rounded-full" style="width:${pct}%;background:${color};"></div>
+                </div>
+            </div>
+            <div class="text-right shrink-0">
+                <span class="text-sm font-bold text-gray-800">${d.rate.toFixed(1)}%</span>
+                <p class="text-xs text-gray-400">${d.applications}/${d.views}</p>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function renderCharts(data) {
+    if(!data.length) return;
+    renderConversionLeaderboard(data);
+    const labels=data.map(d=>d.title.length>22?d.title.slice(0,22)+"…":d.title);
+
+    // Doughnut: Funnel
+    const tv=data.reduce((s,d)=>s+(d.views||0),0);
+    const tc=data.reduce((s,d)=>s+(d.clicks||0),0);
+    const ta=data.reduce((s,d)=>s+(d.applications||0),0);
+    if(tv+tc+ta>0){
+        new Chart(document.getElementById("funnelChart"),{
+            type:"doughnut",
+            data:{labels:["Views","Clicks","Applications"],datasets:[{
+                data:[tv,tc,ta],backgroundColor:["#6366f1","#8b5cf6","#ec4899"],borderWidth:0,hoverOffset:8}]},
+            options:{responsive:true,maintainAspectRatio:false,cutout:"68%",
+                plugins:{legend:{position:"bottom",labels:{font:{size:12},padding:14}}}}
+        });
+    }
+
+    // Grouped Bar: Engagement
+    new Chart(document.getElementById("engagementChart"),{
+        type:"bar",
+        data:{labels,datasets:[
+            {label:"Views",       data:data.map(d=>d.views),       backgroundColor:"#6366f155",borderColor:"#6366f1",borderWidth:1.5,borderRadius:4},
+            {label:"Clicks",      data:data.map(d=>d.clicks),      backgroundColor:"#8b5cf655",borderColor:"#8b5cf6",borderWidth:1.5,borderRadius:4},
+            {label:"Applications",data:data.map(d=>d.applications),backgroundColor:"#ec489955",borderColor:"#ec4899",borderWidth:1.5,borderRadius:4},
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,
+            plugins:{legend:{position:"bottom",labels:{font:{size:12},padding:12}}},
+            scales:{y:{beginAtZero:true,grid:{color:"#f3f4f6"}},x:{grid:{display:false},ticks:{font:{size:11}}}}}
+    });
+}
+
+// ── GPT Suggestions (cached from daily 9AM run, or triggered manually) ──────
+
+const urgencyCfg = {
+    high:   { bg:"bg-red-50",    border:"border-red-200",   badge:"bg-red-100 text-red-700",   icon:"text-red-500",   label:"🔴 Needs Attention" },
+    medium: { bg:"bg-amber-50",  border:"border-amber-200", badge:"bg-amber-100 text-amber-700",icon:"text-amber-500", label:"🟡 Review Soon" },
+    low:    { bg:"bg-green-50",  border:"border-green-200", badge:"bg-green-100 text-green-700",icon:"text-green-500", label:"🟢 Looking Good" },
+};
+
+async function loadAISuggestions() {
+    const el = document.getElementById("suggestionsList");
+    try {
+        const res  = await fetch("/api/ai-suggestions");
+        const data = await res.json();
+
+        if (!Array.isArray(data) || data.length === 0) {
+            el.innerHTML = `
+                <div class="flex flex-col items-center gap-3 p-6 text-center">
+                    <div class="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center">
+                        <i data-lucide="sparkles" class="w-5 h-5 text-indigo-400"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm font-medium text-gray-700">No suggestions yet for today</p>
+                        <p class="text-xs text-gray-400 mt-1">
+                            The AI monitor runs daily at 9:00 AM. Click
+                            <button onclick="triggerAIMonitor()"
+                                class="text-indigo-500 underline font-medium hover:text-indigo-700">Run Now</button>
+                            to generate suggestions instantly.
+                        </p>
+                    </div>
+                </div>`;
+            lucide.createIcons(); return;
+        }
+
+        // Show timestamp from first suggestion
+        if (data[0].generated_at) {
+            document.getElementById("suggestionsTime").textContent = data[0].generated_at;
+            document.getElementById("suggestionsTimestamp").classList.remove("hidden");
+        }
+
+        el.innerHTML = data.map(s => {
+            const cfg = urgencyCfg[s.urgency] || urgencyCfg.medium;
+            return `
+            <div class="flex items-start gap-4 p-4 rounded-xl border ${cfg.border} ${cfg.bg} mb-3">
+                <i data-lucide="lightbulb" class="w-5 h-5 ${cfg.icon} mt-0.5 shrink-0"></i>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <p class="text-sm font-semibold text-gray-800 truncate">${s.title}</p>
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.badge} shrink-0">
+                            ${cfg.label}
+                        </span>
+                    </div>
+                    <p class="text-sm text-gray-700 mb-2 leading-relaxed">
+                        <strong>Insight:</strong> ${s.insight}
+                    </p>
+                    <div class="bg-white border-l-2 ${cfg.border.replace('border','border-l')} rounded-r-lg px-3 py-2">
+                        <p class="text-xs text-gray-600 leading-relaxed">
+                            <strong>✅ Action:</strong> ${s.action}
+                        </p>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-2">
+                        Views: ${s.views || 0} · Clicks: ${s.clicks || 0}
+                        ${s.generated_at ? `· Generated at ${s.generated_at}` : ""}
+                    </p>
+                </div>
+            </div>`;
+        }).join("");
+        lucide.createIcons();
+    } catch(e) {
+        el.innerHTML = `<p class="text-sm text-red-400 p-4">Failed to load suggestions. Please try again.</p>`;
+    }
+}
+
+async function triggerAIMonitor() {
+    const btn = document.getElementById("runMonitorBtn");
+    const el  = document.getElementById("suggestionsList");
+
+    btn.disabled = true;
+    btn.innerHTML = `<div class="w-3 h-3 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div> Running…`;
+    el.innerHTML  = `
+        <div class="flex items-center gap-3 p-4 bg-indigo-50 rounded-xl border border-indigo-100">
+            <div class="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin"></div>
+            <p class="text-sm text-indigo-600">GPT is analysing your job postings… this takes ~10 seconds.</p>
+        </div>`;
+
+    try {
+        const res  = await fetch("/api/admin/run-ai-monitor", { method: "POST" });
+        const data = await res.json();
+        if (res.ok) {
+            // Reload suggestions from cache
+            await loadAISuggestions();
+        } else {
+            el.innerHTML = `<p class="text-sm text-red-500 p-4">Error: ${data.error || "Unknown error"}</p>`;
+        }
+    } catch(e) {
+        el.innerHTML = `<p class="text-sm text-red-500 p-4">Network error. Check your OPENAI_API_KEY in .env</p>`;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="refresh-cw" class="w-3 h-3"></i> Run Now`;
+        lucide.createIcons();
+    }
+}
+
+function renderSuggestions(data) {
+    // Legacy: used by old job cards — keep for inline suggestion in job card expand
+    // The main suggestions panel now uses loadAISuggestions() above
+    return; // no-op — panel is handled by loadAISuggestions
+}
+
+function renderJobCards(data) {
+    const c=document.getElementById("jobCards");
+    if(!data.length){c.innerHTML=`<p class="text-sm text-gray-400 text-center py-8">No posted jobs yet.</p>`;return;}
+    c.innerHTML=data.map(d=>{
+        const badge=d.is_active
+            ?`<span class="bg-green-100 text-green-700 text-xs font-semibold px-2 py-0.5 rounded-full">Active</span>`
+            :`<span class="bg-red-100 text-red-600 text-xs font-semibold px-2 py-0.5 rounded-full">Expired</span>`;
+        return`<div class="border border-gray-100 rounded-xl p-5 hover:bg-gray-50 transition">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <h3 class="text-base font-semibold text-gray-800">${d.title}</h3>${badge}
+                    </div>
+                    <div class="flex items-center gap-3 mt-0.5">
+                        <span class="text-xs text-gray-400">${d.deadline?"Deadline: "+d.deadline:"No deadline"}</span>
+                        <span class="text-xs text-gray-300">·</span>
+                        <span class="text-xs text-gray-400">Posted ${d.posted_date}</span>
+                    </div>
+                </div>
+                ${!d.is_active&&d.applications<3?`<button onclick="openRepostModal('${d.jd_id}')"
+                    class="shrink-0 flex items-center gap-1.5 text-sm border border-indigo-200 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-50 transition">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Repost</button>`:""}
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+                <div class="bg-blue-50 rounded-xl py-3 text-center">
+                    <h4 class="text-xl font-bold text-blue-700">${(d.views||0).toLocaleString()}</h4>
+                    <p class="text-xs text-gray-500 mt-0.5">Views</p>
+                </div>
+                <div class="bg-purple-50 rounded-xl py-3 text-center">
+                    <h4 class="text-xl font-bold text-purple-700">${(d.clicks||0).toLocaleString()}</h4>
+                    <p class="text-xs text-gray-500 mt-0.5">Clicks</p>
+                </div>
+                <div class="bg-pink-50 rounded-xl py-3 text-center">
+                    <h4 class="text-xl font-bold text-pink-700">${d.click_rate}%</h4>
+                    <p class="text-xs text-gray-500 mt-0.5">Click Rate</p>
+                </div>
+                <div class="bg-indigo-50 rounded-xl py-3 text-center">
+                    <h4 class="text-xl font-bold text-indigo-700">${d.applications}</h4>
+                    <p class="text-xs text-gray-500 mt-0.5">Applications</p>
+                </div>
+            </div>
+            ${d.suggestion?`<div class="mt-4 flex items-start gap-2 p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+                <p class="text-xs text-amber-800">${d.suggestion}</p></div>`:""}
+        </div>`;
+    }).join("");
+    lucide.createIcons();
+}
+
+function openRepostModal(jdId){
+    document.getElementById("repostJdId").value=jdId;
+    const d=new Date(); d.setDate(d.getDate()+14);
+    document.getElementById("repostDeadline").value=d.toISOString().split("T")[0];
+    document.getElementById("repostModal").classList.remove("hidden");
+}
+function closeRepostModal(){document.getElementById("repostModal").classList.add("hidden");}
+
+async function confirmRepost(){
+    const jdId=document.getElementById("repostJdId").value;
+    const deadline=document.getElementById("repostDeadline").value;
+    if(!deadline){alert("Please select a new deadline.");return;}
+    try{
+        const r=await fetch(`/api/get_jd/${jdId}`);
+        const {jd}=await r.json();
+        const updated={...jd,deadline,thread_id:jdId};
+        await fetch("/save-jd",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(updated)});
+        await fetch(`/jd/${jdId}/mark-posted`,{method:"POST"});
+        closeRepostModal();
+        showToast("Job reposted successfully!","success");
+        setTimeout(()=>loadAnalytics(),800);
+    }catch(e){showToast("Failed to repost. Please try again.","error");}
+}
+
+function setupReportButton(){
+    document.getElementById("sendReportBtn").addEventListener("click",async()=>{
+        const btn=document.getElementById("sendReportBtn");
+        btn.disabled=true;
+        btn.innerHTML=`<svg class="animate-spin w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Sending…`;
+        try{
+            const r=await fetch("/api/admin/send-weekly-report",{method:"POST"});
+            const d=await r.json();
+            if(d.error)throw new Error(d.error);
+            showToast(d.message||"Report sent!","success");
+        }catch(e){showToast(e.message||"Failed to send.","error");}
+        finally{
+            btn.disabled=false;
+            btn.innerHTML=`<i data-lucide="mail" class="w-4 h-4"></i> Send Weekly Report Now`;
+            lucide.createIcons();
+        }
+    });
+}
+
+function showToast(msg,type="success"){
+    if(window.toast){window.toast(msg,type);return;}
+    const t=document.createElement("div");
+    t.className=`fixed bottom-6 right-6 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-medium text-white ${type==="success"?"bg-green-600":"bg-red-600"}`;
+    t.textContent=msg; document.body.appendChild(t);
+    setTimeout(()=>t.remove(),3500);
+}
+</script>
+{% endblock %}

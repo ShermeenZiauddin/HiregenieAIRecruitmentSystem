@@ -1,0 +1,213 @@
+{% extends "superadmin/base.html" %}
+{% block title %}Dashboard — HireGenie Admin{% endblock %}
+{% block page_title %}Platform Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Stat cards -->
+<div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Companies</p>
+        <h2 id="s-companies" class="text-3xl font-bold text-indigo-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">Registered</p>
+    </div>
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Users</p>
+        <h2 id="s-users" class="text-3xl font-bold text-purple-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">All roles</p>
+    </div>
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Active JDs</p>
+        <h2 id="s-active-jds" class="text-3xl font-bold text-green-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">Live postings</p>
+    </div>
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Total JDs</p>
+        <h2 id="s-total-jds" class="text-3xl font-bold text-sky-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">All time</p>
+    </div>
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Interviews</p>
+        <h2 id="s-interviews" class="text-3xl font-bold text-amber-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">Conducted</p>
+    </div>
+    <div class="stat-card col-span-1">
+        <p class="text-xs text-slate-400 uppercase tracking-wide font-medium">Hired</p>
+        <h2 id="s-hired" class="text-3xl font-bold text-emerald-400 mt-2">—</h2>
+        <p class="text-xs text-slate-500 mt-1">Candidates</p>
+    </div>
+</div>
+
+<!-- Charts row -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+
+    <!-- Company growth -->
+    <div class="stat-card lg:col-span-2">
+        <p class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+            <i data-lucide="trending-up" class="w-4 h-4 text-indigo-400"></i>
+            Platform Growth (last 6 months)
+        </p>
+        <canvas id="growthChart" height="90"></canvas>
+    </div>
+
+    <!-- Industry pie -->
+    <div class="stat-card">
+        <p class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-purple-400"></i>
+            Industry Breakdown
+        </p>
+        <canvas id="industryChart" height="160"></canvas>
+    </div>
+
+</div>
+
+<!-- Bottom row -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- Top companies bar -->
+    <div class="stat-card">
+        <p class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-sky-400"></i>
+            Top Companies by Job Posts
+        </p>
+        <canvas id="topCompaniesChart" height="120"></canvas>
+    </div>
+
+    <!-- Quick links -->
+    <div class="stat-card flex flex-col justify-between">
+        <p class="text-sm font-semibold text-white mb-4 flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i>
+            Quick Actions
+        </p>
+        <div class="space-y-3">
+            <a href="{{ url_for('superadmin.companies') }}"
+               class="flex items-center justify-between bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-4 py-3 transition group">
+                <span class="text-sm text-slate-300 group-hover:text-white">Manage Companies</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500 group-hover:text-indigo-400 transition"></i>
+            </a>
+            <a href="{{ url_for('superadmin.companies') }}?filter=new"
+               class="flex items-center justify-between bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-4 py-3 transition group">
+                <span class="text-sm text-slate-300 group-hover:text-white">View New Registrations</span>
+                <i data-lucide="arrow-right" class="w-4 h-4 text-slate-500 group-hover:text-indigo-400 transition"></i>
+            </a>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(async () => {
+    const res  = await fetch("/superadmin/api/stats");
+    const data = await res.json();
+    if (data.error) { console.error(data.error); return; }
+
+    // Stat cards
+    document.getElementById("s-companies").textContent  = data.total_companies;
+    document.getElementById("s-users").textContent      = data.total_users;
+    document.getElementById("s-active-jds").textContent = data.active_jds;
+    document.getElementById("s-total-jds").textContent  = data.total_jds;
+    document.getElementById("s-interviews").textContent = data.total_interviews;
+    document.getElementById("s-hired").textContent      = data.total_hired;
+
+    const gridColor  = "rgba(255,255,255,0.06)";
+    const labelColor = "#94a3b8";
+
+    // ── Growth chart ──────────────────────────────────────────
+    const growthLabels = data.company_growth.map(d => d.month);
+    const jdLabels     = data.jd_growth.map(d => d.month);
+    // Merge label set
+    const allMonths = [...new Set([...growthLabels, ...jdLabels])];
+
+    new Chart(document.getElementById("growthChart"), {
+        type: "line",
+        data: {
+            labels: allMonths,
+            datasets: [
+                {
+                    label: "New Companies",
+                    data: allMonths.map(m => {
+                        const found = data.company_growth.find(d => d.month === m);
+                        return found ? found.count : 0;
+                    }),
+                    borderColor: "#818cf8",
+                    backgroundColor: "rgba(129,140,248,0.1)",
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 4,
+                    pointBackgroundColor: "#818cf8",
+                },
+                {
+                    label: "New JDs",
+                    data: allMonths.map(m => {
+                        const found = data.jd_growth.find(d => d.month === m);
+                        return found ? found.count : 0;
+                    }),
+                    borderColor: "#34d399",
+                    backgroundColor: "rgba(52,211,153,0.08)",
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 4,
+                    pointBackgroundColor: "#34d399",
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: labelColor, font: { size: 11 } } } },
+            scales: {
+                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                y: { grid: { color: gridColor }, ticks: { color: labelColor, stepSize: 1 }, beginAtZero: true },
+            },
+        },
+    });
+
+    // ── Industry doughnut ─────────────────────────────────────
+    const PALETTE = ["#818cf8","#a78bfa","#34d399","#38bdf8","#fb923c","#f472b6","#facc15","#94a3b8"];
+    new Chart(document.getElementById("industryChart"), {
+        type: "doughnut",
+        data: {
+            labels: data.industry_breakdown.map(d => d.label),
+            datasets: [{
+                data:            data.industry_breakdown.map(d => d.count),
+                backgroundColor: PALETTE,
+                borderWidth:     2,
+                borderColor:     "#0f172a",
+            }],
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: "bottom", labels: { color: labelColor, font: { size: 10 }, boxWidth: 12, padding: 10 } },
+            },
+        },
+    });
+
+    // ── Top companies bar ─────────────────────────────────────
+    new Chart(document.getElementById("topCompaniesChart"), {
+        type: "bar",
+        data: {
+            labels: data.top_companies.map(d => d.name),
+            datasets: [{
+                label: "Job Posts",
+                data:  data.top_companies.map(d => d.jd_count),
+                backgroundColor: "#818cf8",
+                borderRadius: 6,
+            }],
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+                y: { grid: { color: gridColor }, ticks: { color: labelColor, stepSize: 1 }, beginAtZero: true },
+            },
+        },
+    });
+})();
+</script>
+{% endblock %}

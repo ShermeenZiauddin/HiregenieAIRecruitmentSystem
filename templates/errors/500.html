@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="flex flex-col items-center justify-center h-full text-center py-24">
+
+    <!-- Genie -->
+    <img src="https://cdn-icons-png.flaticon.com/512/6590/6590189.png"
+         alt="HireGenie"
+         class="w-20 h-20 float-animation mb-6 opacity-80">
+
+    <!-- Error code -->
+    <h1 class="text-8xl font-bold text-red-100 leading-none select-none">500</h1>
+
+    <!-- Message -->
+    <h2 class="text-xl font-semibold text-gray-800 mt-4">Something went wrong</h2>
+    <p class="text-sm text-gray-400 mt-2 max-w-sm">
+        An unexpected error occurred on our end. Try refreshing — if it persists, contact support.
+    </p>
+
+    <!-- Error detail (only shown in debug mode) -->
+    {% if config.DEBUG and error %}
+    <div class="mt-6 w-full max-w-lg text-left bg-red-50 border border-red-200
+                rounded-xl px-5 py-4 text-xs text-red-700 font-mono break-words">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Actions -->
+    <div class="flex items-center gap-3 mt-8">
+        <a href="{{ url_for('views.dashboard') }}"
+           class="flex items-center gap-2 px-5 py-2 bg-indigo-600 hover:bg-indigo-700
+                  text-white text-sm font-medium rounded-lg transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            Go to Dashboard
+        </a>
+        <button onclick="location.reload()"
+                class="flex items-center gap-2 px-5 py-2 border border-gray-200
+                       text-gray-600 hover:bg-gray-100 text-sm font-medium rounded-lg transition">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            Try Again
+        </button>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", () => lucide.createIcons());
+</script>
+{% endblock %}

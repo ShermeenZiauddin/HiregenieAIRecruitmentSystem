@@ -1,0 +1,72 @@
+<!-- Sidebar -->
+<aside id="sidebar"
+       class="w-64 bg-white border-r border-gray-200 h-full fixed left-0 top-0
+              flex flex-col transform transition-transform duration-300 z-40">
+
+    <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+        <div>
+            <h1 class="text-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-500
+                       bg-clip-text text-transparent leading-tight">
+                HireGenie
+            </h1>
+            <p class="text-xs text-gray-400 mt-0.5">AI Recruitment Portal</p>
+        </div>
+        <button id="sidebar-toggle"
+                aria-label="Collapse sidebar"
+                class="text-gray-400 hover:text-indigo-600 transition focus:outline-none">
+            <i data-lucide="panel-left-close" class="w-5 h-5"></i>
+        </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+
+        {% set nav_items = [
+            { "endpoint": "views.dashboard",            "icon": "layout-dashboard","label": "Dashboard" },
+            { "endpoint": "jd.generate_jd",            "icon": "file-text",      "label": "Generate JD" },
+            { "endpoint": "views.parse_resume",         "icon": "user-check",     "label": "Parse Resume" },
+            { "endpoint": "views.scheduled_interviews", "icon": "calendar",       "label": "Scheduled Interviews" },
+            { "endpoint": "views.onboarding",           "icon": "briefcase",      "label": "Onboarding" },
+            { "endpoint": "views.monitor_jobs",         "icon": "bar-chart-2",    "label": "Monitor Job Postings" },
+            { "endpoint": "views.settings",             "icon": "settings",       "label": "Settings" }
+        ] %}
+
+        {% for item in nav_items %}
+        <a href="{{ url_for(item.endpoint) }}"
+           class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600
+                  hover:bg-indigo-50 hover:text-indigo-600 transition group">
+            <i data-lucide="{{ item.icon }}"
+               class="w-4 h-4 shrink-0 text-gray-400 group-hover:text-indigo-500 transition"></i>
+            <span class="sidebar-label truncate">{{ item.label }}</span>
+        </a>
+        {% endfor %}
+
+    </nav>
+
+    <!-- Footer -->
+    <div class="border-t border-gray-100 px-4 py-3 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500
+                        flex items-center justify-center text-white text-xs font-semibold shrink-0">
+                HR
+            </div>
+            <div class="flex-1 min-w-0 sidebar-label">
+                <p class="text-sm font-medium text-gray-800 truncate">{{ session.get('name', '—') }}</p>
+                <p class="text-xs text-gray-400 truncate">{{ session.get('user', '—') }}</p>
+            </div>
+        </div>
+        <a href="{{ url_for('auth.logout') }}"
+           class="sidebar-label mt-3 flex items-center gap-2 text-sm text-gray-500
+                  hover:text-red-600 hover:bg-red-50 px-2 py-1.5 rounded-lg transition">
+            <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>
+            Logout
+        </a>
+    </div>
+
+</aside>
+
+<button id="sidebar-open"
+        aria-label="Expand sidebar"
+        class="fixed top-4 left-4 hidden z-50 bg-white border border-gray-200 shadow-sm
+               rounded-lg p-2 text-gray-500 hover:text-indigo-600 hover:border-indigo-300 transition">
+    <i data-lucide="panel-left-open" class="w-5 h-5"></i>
+</button>

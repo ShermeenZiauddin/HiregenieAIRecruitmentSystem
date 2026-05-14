@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login – HireGenie</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+
+    {% set bg_icons = [
+        ("fa-user-tie",   "5%",  "10%",  "0s"),
+        ("fa-briefcase",  "15%", "30%",  "1s"),
+        ("fa-file-alt",   "25%", "50%",  "2s"),
+        ("fa-user-check", "35%", "70%",  "3s"),
+        ("fa-user-tie",   "45%", "20%",  "4s"),
+        ("fa-briefcase",  "55%", "40%",  "5s"),
+        ("fa-file-alt",   "65%", "60%",  "0.5s"),
+        ("fa-user-check", "75%", "80%",  "1.5s"),
+        ("fa-user-tie",   "85%", "35%",  "2.5s"),
+        ("fa-briefcase",  "10%", "75%",  "3.5s")
+    ] %}
+    {% for icon, top, left, delay in bg_icons %}
+        <i class="fas {{ icon }} floating-icon" style="top:{{ top }}; left:{{ left }}; animation-delay:{{ delay }};"></i>
+    {% endfor %}
+
+    <!-- Login Card -->
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-md p-8 relative z-10">
+
+        <div class="text-center mb-8">
+            <img
+                src="https://cdn-icons-png.flaticon.com/512/6590/6590189.png"
+                alt="HireGenie"
+                class="w-14 h-14 mx-auto mb-3 float-animation"
+            >
+            <h1 class="text-2xl font-bold text-gray-800">Welcome to HireGenie</h1>
+            <p class="text-sm text-gray-500 mt-1">Sign in to your recruitment portal</p>
+        </div>
+
+        {% if error %}
+        <div class="mb-5 flex items-center gap-2 px-4 py-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            <i class="fas fa-exclamation-circle"></i>
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <!-- Login Form -->
+        <form method="POST" action="{{ url_for('auth.login') }}" class="space-y-5">
+
+            <div>
+                <label for="email" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="company@hiregenie.com"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-800
+                           focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition"
+                >
+            </div>
+
+            <div>
+                <label for="password" class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                <div class="relative">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="••••••••"
+                        required
+                        class="w-full border border-gray-300 rounded-lg px-4 py-2 text-sm text-gray-800
+                               focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent transition pr-10"
+                    >
+                    <button type="button" onclick="togglePassword()"
+                        class="absolute right-3 top-0 h-full flex items-center text-gray-400 hover:text-gray-600">
+                        <i id="eye-icon" class="fas fa-eye text-sm"></i>
+                    </button>
+                </div>
+            </div>
+
+            <button
+                type="submit"
+                class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700
+                       text-white font-medium py-2.5 rounded-lg transition text-sm"
+            >
+                <i class="fas fa-sign-in-alt"></i>
+                Sign In
+            </button>
+            <div class="text-right mt-1">
+                <a href="{{ url_for('auth.forgot_password') }}"
+                class="text-xs text-indigo-500 hover:underline">Forgot password?</a>
+            </div>
+
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-gray-100 text-center">
+            <p class="text-sm text-gray-500">
+                New to HireGenie?
+                <a href="{{ url_for('auth.register') }}"
+                   class="text-indigo-600 font-medium hover:underline">Create a company account →</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        function togglePassword() {
+            const input = document.getElementById("password");
+            const icon  = document.getElementById("eye-icon");
+            const isHidden = input.type === "password";
+            input.type = isHidden ? "text" : "password";
+            icon.classList.toggle("fa-eye", !isHidden);
+            icon.classList.toggle("fa-eye-slash", isHidden);
+        }
+    </script>
+
+</body>
+</html>

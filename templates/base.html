@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HireGenie – {{ title if title else "AI Recruitment Portal" }}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block head %}{% endblock %}
+    <script>
+        window.APP_CTX = {
+            company_id: "{{ session.get('company_id', '') }}",
+            user_id:    "{{ session.get('user_id', '') }}",
+            role:       "{{ session.get('role', '') }}"
+        };
+    </script>
+    <script src="{{ url_for('static', filename='js/page_memory.js') }}"></script>
+</head>
+
+<body class="bg-gray-50 text-gray-900">
+
+<div class="flex h-screen w-screen overflow-hidden">
+
+    {% include 'components/sidebar.html' %}
+
+    <div id="main-content" class="flex-1 flex flex-col overflow-hidden ml-64 transition-all duration-300">
+
+        <!-- ── Header D: Minimal but Polished ── -->
+        <header class="h-14 bg-white flex items-center justify-between px-6 shrink-0"
+                style="box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);">
+
+            <!-- Accent bar + title -->
+            <div class="flex items-center gap-3">
+                <div class="w-1 h-5 rounded-full bg-indigo-500"></div>
+                <span class="text-sm font-semibold text-gray-800">
+                    {{ title if title else "Portal" }}
+                </span>
+            </div>
+            <!-- Company name + Genie icon -->
+            <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-gray-600">{{ session.get('company_name', '') }}</span>
+                <img src="https://cdn-icons-png.flaticon.com/512/6590/6590189.png"
+                     alt="HireGenie"
+                     class="w-8 h-8 float-animation opacity-90">
+            </div>
+            <!-- Right side -->
+            <div class="flex items-center gap-4">
+
+                <!-- Recent Activity Clock -->
+                <div class="relative" id="activityWrapper">
+                    <button id="activityClockBtn"
+                            class="relative text-gray-400 hover:text-indigo-600 transition p-1"
+                            aria-label="Recent Activity">
+                        <i data-lucide="clock" class="w-[22px] h-[22px]"></i>
+                    </button>
+                    <!-- Recent Activity Dropdown -->
+                    <div id="activityPanel"
+                         class="hidden absolute right-0 top-10 w-80 bg-white border border-gray-100
+                                rounded-2xl shadow-xl z-50 overflow-hidden">
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                            <h3 class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-purple-500"></i> Recent Activity
+                            </h3>
+                        </div>
+                        <ul id="activityList"
+                            class="max-h-72 overflow-y-auto divide-y divide-gray-50 text-sm text-gray-600">
+                            <li class="px-4 py-6 text-center text-gray-400 text-xs" id="activityEmpty">
+                                No recent activity
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Notification Bell -->
+                <div class="relative" id="notifWrapper">
+                    <button id="notifBellBtn"
+                            class="relative text-gray-400 hover:text-indigo-600 transition p-1"
+                            aria-label="Notifications">
+                        <i data-lucide="bell" class="w-[22px] h-[22px]"></i>
+                        <span id="notifBadge"
+                              class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1
+                                     bg-red-500 text-white text-[10px] font-bold rounded-full
+                                     ring-2 ring-white flex items-center justify-center leading-none
+                                     whitespace-nowrap">0</span>
+                    </button>
+
+                    <!-- Dropdown panel -->
+                    <div id="notifPanel"
+                         class="hidden absolute right-0 top-10 w-80 bg-white border border-gray-100
+                                rounded-2xl shadow-xl z-50 overflow-hidden">
+                        <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                            <h3 class="text-sm font-semibold text-gray-800">Notifications</h3>
+                            <button id="markAllReadBtn"
+                                    class="text-xs text-indigo-500 hover:underline">
+                                Mark all read
+                            </button>
+                        </div>
+                        <ul id="notifList"
+                            class="max-h-72 overflow-y-auto divide-y divide-gray-50 text-sm text-gray-600">
+                            <li class="px-4 py-6 text-center text-gray-400 text-xs" id="notifEmpty">
+                                No notifications yet
+                            </li>
+                        </ul>
+                        <div class="px-4 py-2.5 border-t border-gray-100 text-center">
+                            <a href="/settings" class="text-xs text-indigo-500 hover:underline">
+                                Manage notification preferences
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+<!-- Notification Detail Modal (outside notifWrapper so it doesn't close on click) -->
+<div id="notifDetailModal"
+     class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+        <!-- Modal header -->
+        <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+                <span id="notifDetailIcon" class="text-xl"></span>
+                <h3 id="notifDetailTitle" class="text-sm font-semibold text-gray-800"></h3>
+            </div>
+            <button onclick="closeNotifDetail()"
+                    class="text-gray-400 hover:text-gray-600 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <!-- Modal body -->
+        <div class="px-5 py-4">
+            <p id="notifDetailMessage" class="text-sm text-gray-600 leading-relaxed"></p>
+            <p id="notifDetailTime" class="text-xs text-gray-400 mt-3"></p>
+        </div>
+        <!-- Modal footer -->
+        <div class="px-5 py-3 border-t border-gray-100 flex items-center justify-between">
+            <span id="notifDetailReadStatus" class="text-xs text-green-600 font-medium hidden">✓ Marked as read</span>
+            <div class="flex gap-2 ml-auto">
+                <button onclick="closeNotifDetail()"
+                        class="px-3 py-1.5 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 transition">
+                    Close
+                </button>
+                <button id="notifDetailMarkReadBtn"
+                        onclick="markReadFromDetail()"
+                        class="px-3 py-1.5 text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg transition">
+                    Mark as read
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+                <!-- User avatar only (no name/email) -->
+                <div class="relative">
+                    <button id="userMenuBtn"
+                            class="flex items-center gap-1.5 focus:outline-none group"
+                            aria-label="User menu">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500
+                                    flex items-center justify-center text-white text-xs font-bold
+                                    ring-2 ring-white group-hover:ring-indigo-200 transition">
+                            HR
+                        </div>
+                        <i data-lucide="chevron-down"
+                           class="w-3 h-3 text-gray-400 group-hover:text-gray-600 transition"></i>
+                    </button>
+
+                    <!-- Dropdown -->
+                    <div id="userMenu"
+                         class="hidden absolute right-0 top-11 w-48 bg-white border border-gray-100
+                                rounded-xl shadow-lg py-1 z-50">
+                        <div class="px-4 py-3 border-b border-gray-100">
+                            <p class="text-xs font-semibold text-gray-800">{{ session.get('name', '—') }}</p>
+                            <p class="text-xs text-gray-400 truncate mt-0.5">{{ session.get('user', '—') }}</p>
+                        </div>
+                        <a href="{{ url_for('views.settings') }}"
+                           class="flex items-center gap-2 px-4 py-2 text-sm text-gray-600
+                                  hover:bg-gray-50 hover:text-indigo-600 transition">
+                            <i data-lucide="settings" class="w-4 h-4"></i> Settings
+                        </a>
+                        <a href="{{ url_for('auth.logout') }}"
+                           class="flex items-center gap-2 px-4 py-2 text-sm text-red-500
+                                  hover:bg-red-50 transition">
+                            <i data-lucide="log-out" class="w-4 h-4"></i> Logout
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto bg-gray-50 p-6">
+            {% block content %}{% endblock %}
+        </main>
+
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/toast.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/sidebar.js') }}" defer></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const btn  = document.getElementById("userMenuBtn");
+        const menu = document.getElementById("userMenu");
+        btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            menu.classList.toggle("hidden");
+        });
+        document.addEventListener("click", () => menu.classList.add("hidden"));
+    });
+</script>
+
+{% block scripts %}{% endblock %}
+
+<script>
+// ── Notification Bell ────────────────────────────────────────────────────────
+(function () {
+    const btn        = document.getElementById("notifBellBtn");
+    const panel      = document.getElementById("notifPanel");
+    const badge      = document.getElementById("notifBadge");
+    const list       = document.getElementById("notifList");
+    const emptyMsg   = document.getElementById("notifEmpty");
+    const markAllBtn = document.getElementById("markAllReadBtn");
+
+    if (!btn) return;
+
+    const ICONS = {
+        new_application: "👤",
+        job_posted:      "📋",
+        interview:       "📅",
+        activity:        "🔔",
+        report:          "📊",
+    };
+
+    const TYPE_LABELS = {
+        new_application: "New Application",
+        job_posted:      "New Job Posted",
+        interview:       "Interview Scheduled",
+        activity:        "Activity Update",
+        report:          "Weekly Report",
+    };
+
+    function timeAgo(iso) {
+        const diff = (Date.now() - new Date(iso)) / 1000;
+        if (diff < 60)   return "just now";
+        if (diff < 3600) return Math.floor(diff/60) + "m ago";
+        if (diff < 86400) return Math.floor(diff/3600) + "h ago";
+        return Math.floor(diff/86400) + "d ago";
+    }
+
+    function fullDateTime(iso) {
+        return new Date(iso).toLocaleString(undefined, {
+            weekday:"short", year:"numeric", month:"short",
+            day:"numeric", hour:"2-digit", minute:"2-digit"
+        });
+    }
+
+    // Store loaded notifications for modal lookup
+    let _notifs = [];
+
+    async function loadNotifs() {
+        try {
+            const res  = await fetch("/api/notifications");
+            const data = await res.json();
+            const notifs = data.notifications || [];
+            _notifs = notifs;
+            const unread  = data.unread || 0;
+
+            if (unread > 0) {
+                badge.textContent = unread > 9 ? (unread > 99 ? "99+" : unread) : unread;
+                badge.classList.remove("hidden");
+            } else {
+                badge.classList.add("hidden");
+            }
+
+            if (!notifs.length) {
+                list.innerHTML = '<li class="px-4 py-6 text-center text-gray-400 text-xs">No notifications yet</li>';
+                return;
+            }
+
+            list.innerHTML = notifs.map(n => `
+                <li class="px-4 py-3 hover:bg-gray-50 cursor-pointer flex gap-3 items-start ${n.is_read ? '' : 'bg-indigo-50/50'}"
+                    data-notif-id="${n.id}" onclick="openNotifDetail(${n.id})">
+                    <span class="text-lg shrink-0 mt-0.5">${ICONS[n.type] || "🔔"}</span>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-gray-800 truncate">${n.title}</p>
+                        ${n.message ? `<p class="text-xs text-gray-500 mt-0.5 truncate">${n.message}</p>` : ""}
+                        <p class="text-[10px] text-gray-400 mt-1">${timeAgo(n.created_at)}</p>
+                    </div>
+                    ${!n.is_read ? '<span class="w-2 h-2 bg-indigo-500 rounded-full shrink-0 mt-1.5"></span>' : ''}
+                </li>
+            `).join("");
+        } catch (e) {
+            console.error("Notif load error:", e);
+        }
+    }
+
+    // ── Detail modal ──
+    let _currentNotifId = null;
+
+    window.openNotifDetail = function(id) {
+        const n = _notifs.find(x => x.id === id);
+        if (!n) return;
+        _currentNotifId = id;
+
+        // Close the dropdown panel first
+        panel.classList.add("hidden");
+
+        document.getElementById("notifDetailIcon").textContent    = ICONS[n.type] || "🔔";
+        document.getElementById("notifDetailTitle").textContent   = n.title || TYPE_LABELS[n.type] || "Notification";
+        document.getElementById("notifDetailMessage").textContent = n.message || "No additional details.";
+        document.getElementById("notifDetailTime").textContent    = "Received: " + fullDateTime(n.created_at);
+
+        const statusEl = document.getElementById("notifDetailReadStatus");
+        const markBtn  = document.getElementById("notifDetailMarkReadBtn");
+        if (n.is_read) {
+            statusEl.classList.remove("hidden");
+            markBtn.classList.add("hidden");
+        } else {
+            statusEl.classList.add("hidden");
+            markBtn.classList.remove("hidden");
+        }
+
+        document.getElementById("notifDetailModal").classList.remove("hidden");
+    };
+
+    window.closeNotifDetail = function() {
+        document.getElementById("notifDetailModal").classList.add("hidden");
+        _currentNotifId = null;
+    };
+
+    window.markReadFromDetail = async function() {
+        if (!_currentNotifId) return;
+        const id = _currentNotifId;
+        try {
+            await fetch(`/api/notifications/read/${id}`, { method: "POST" });
+
+            // Update local state
+            const n = _notifs.find(x => x.id === id);
+            if (n) n.is_read = true;
+
+            // Update list item styling
+            const li = list.querySelector(`[data-notif-id="${id}"]`);
+            if (li) {
+                li.classList.remove("bg-indigo-50/50");
+                const dot = li.querySelector(".bg-indigo-500.rounded-full");
+                if (dot) dot.remove();
+            }
+
+            // Update badge
+            const cur = parseInt(badge.textContent) || 0;
+            if (cur > 1) { badge.textContent = cur - 1; }
+            else { badge.classList.add("hidden"); }
+
+            // Show "marked as read" in modal
+            document.getElementById("notifDetailReadStatus").classList.remove("hidden");
+            document.getElementById("notifDetailMarkReadBtn").classList.add("hidden");
+        } catch (e) {}
+    };
+
+    // Close modal on backdrop click
+    document.getElementById("notifDetailModal").addEventListener("click", function(e) {
+        if (e.target === this) closeNotifDetail();
+    });
+
+    // Legacy markRead (kept for safety)
+    window.markRead = async function(id, el) {
+        try {
+            await fetch(`/api/notifications/read/${id}`, { method: "POST" });
+            el.classList.remove("bg-indigo-50/50");
+            const dot = el.querySelector(".bg-indigo-500");
+            if (dot) dot.remove();
+            const cur = parseInt(badge.textContent) || 0;
+            if (cur > 1) { badge.textContent = cur - 1; }
+            else { badge.classList.add("hidden"); }
+        } catch (e) {}
+    };
+
+    if (markAllBtn) {
+        markAllBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            await fetch("/api/notifications/read-all", { method: "POST" });
+            badge.classList.add("hidden");
+            loadNotifs();
+        });
+    }
+
+    btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isHidden = panel.classList.contains("hidden");
+        panel.classList.toggle("hidden");
+        if (isHidden) loadNotifs();
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!document.getElementById("notifWrapper").contains(e.target)) {
+            panel.classList.add("hidden");
+        }
+    });
+
+    loadNotifs();
+    setInterval(loadNotifs, 60000);
+})();
+</script>
+
+<script>
+// ── Recent Activity Clock ────────────────────────────────────────────────────
+(function () {
+    const clockBtn      = document.getElementById("activityClockBtn");
+    const activityPanel = document.getElementById("activityPanel");
+    const activityList  = document.getElementById("activityList");
+    const activityEmpty = document.getElementById("activityEmpty");
+
+    if (!clockBtn) return;
+
+    function timeAgoActivity(iso) {
+        const diff = (Date.now() - new Date(iso)) / 1000;
+        if (diff < 60)    return "just now";
+        if (diff < 3600)  return Math.floor(diff/60) + "m ago";
+        if (diff < 86400) return Math.floor(diff/3600) + "h ago";
+        return Math.floor(diff/86400) + "d ago";
+    }
+
+    async function loadActivity() {
+        try {
+            const res  = await fetch("/api/recent-activity");
+            if (!res.ok) return;
+            const data = await res.json();
+            const items = data.activity || data || [];
+            activityList.innerHTML = "";
+            if (!items.length) {
+                activityList.innerHTML = `<li class="px-4 py-6 text-center text-gray-400 text-xs">No recent activity</li>`;
+                return;
+            }
+            items.forEach(a => {
+                const li = document.createElement("li");
+                li.className = "flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition cursor-default";
+                li.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                        ${(a.initials || "??")}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-semibold text-gray-800 truncate">${a.name || "—"}</p>
+                        <p class="text-xs text-gray-500 truncate">${a.role || ""}</p>
+                        <p class="text-xs text-purple-600 font-medium mt-0.5">${a.status || ""} · ${a.time || ""}</p>
+                    </div>`;
+                activityList.appendChild(li);
+            });
+        } catch(e) {}
+    }
+
+    clockBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isHidden = activityPanel.classList.contains("hidden");
+        activityPanel.classList.toggle("hidden");
+        if (isHidden) loadActivity();
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!document.getElementById("activityWrapper").contains(e.target)) {
+            activityPanel.classList.add("hidden");
+        }
+    });
+})();
+</script>
+
+</body>
+</html>

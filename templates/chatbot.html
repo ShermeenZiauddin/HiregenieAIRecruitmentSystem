@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HireGenie – Candidate Chat</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <style>
+        .brand-gradient { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .msg-animate { animation: fadeSlideUp 0.25s ease both; }
+
+        .typing-dot {
+            width: 7px; height: 7px;
+            background: #a5b4fc;
+            border-radius: 50%;
+            display: inline-block;
+            animation: bounce 1.2s infinite ease-in-out;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0);    }
+            40%            { transform: translateY(-6px); }
+        }
+
+        #chatBody::-webkit-scrollbar       { width: 4px; }
+        #chatBody::-webkit-scrollbar-track { background: transparent; }
+        #chatBody::-webkit-scrollbar-thumb { background: #e0e7ff; border-radius: 4px; }
+
+        .bot-text p  { margin-bottom: 0.4rem; }
+        .bot-text ul { list-style: disc; padding-left: 1.2rem; margin-bottom: 0.4rem; }
+        .bot-text ol { list-style: decimal; padding-left: 1.2rem; }
+        .bot-text strong { font-weight: 600; }
+
+        @keyframes pulse-ring {
+            0%   { transform: scale(1);   opacity: 1; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+        .pulse-dot::before {
+            content: "";
+            position: absolute; inset: 0;
+            border-radius: 50%;
+            background: #34d399;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50 min-h-screen flex flex-col">
+
+    <header class="brand-gradient h-14 flex items-center justify-between px-6 shrink-0 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-white bg-opacity-20 rounded-lg flex items-center justify-center">
+                <i data-lucide="bot" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <p class="text-white font-semibold text-sm leading-none">HireGenie Assistant</p>
+                <p class="text-indigo-200 text-xs mt-0.5">
+                    {{ jd_title if jd_title else "Candidate Support" }}
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span class="relative flex items-center gap-1.5">
+                <span class="relative w-2 h-2 pulse-dot">
+                    <span class="block w-2 h-2 bg-green-400 rounded-full"></span>
+                </span>
+                <span class="text-indigo-200 text-xs">Online</span>
+            </span>
+        </div>
+    </header>
+
+    <div class="bg-indigo-50 border-b border-indigo-100 px-6 py-3 flex items-center gap-3">
+        <div class="w-8 h-8 brand-gradient rounded-full flex items-center justify-center shrink-0">
+            <span class="text-white text-xs font-bold">
+                {{ (candidate_name[0] | upper) if candidate_name else "C" }}
+            </span>
+        </div>
+        <p class="text-sm text-indigo-800">
+            Hi <strong>{{ candidate_name if candidate_name else "there" }}</strong> 👋
+            I'm here to answer your questions about the role and the process.
+        </p>
+    </div>
+
+    <div id="chatBody"
+         class="flex-1 overflow-y-auto px-4 py-5 space-y-4"
+         style="max-height: calc(100vh - 180px);">
+
+        <div class="flex items-end gap-2 msg-animate">
+            <div class="w-8 h-8 brand-gradient rounded-full flex items-center justify-center shrink-0">
+                <i data-lucide="bot" class="w-4 h-4 text-white"></i>
+            </div>
+            <div class="max-w-lg">
+                <div class="bg-white border border-gray-100 shadow-sm rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-gray-700 leading-relaxed bot-text">
+                    Hello! I'm your HireGenie assistant. Feel free to ask me anything about
+                    the job requirements, application process, or the organisation. I'm here to help!
+                </div>
+                <p class="text-xs text-gray-400 mt-1 ml-1" id="greeting-time"></p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="bg-white border-t border-gray-200 px-4 py-3 shrink-0">
+        <form id="messageArea" class="flex items-center gap-3">
+            <input
+                id="text"
+                type="text"
+                name="msg"
+                placeholder="Type your message…"
+                autocomplete="off"
+                class="flex-1 border border-gray-300 rounded-xl px-4 py-2.5 text-sm
+                       focus:outline-none focus:ring-2 focus:ring-indigo-400 transition"
+            >
+            <button
+                type="submit"
+                id="send"
+                class="brand-gradient w-10 h-10 rounded-xl flex items-center justify-center
+                       hover:opacity-90 transition shrink-0 shadow-md">
+                <i data-lucide="send" class="w-4 h-4 text-white"></i>
+            </button>
+        </form>
+        <p class="text-xs text-gray-400 text-center mt-2">
+            Powered by HireGenie AI · Your conversation is private
+        </p>
+    </div>
+
+    <script>
+        const CHAT_TOKEN = "{{ token }}";
+    </script>
+
+
+    <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
+
+
+</body>
+</html>
